@@ -16,6 +16,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - New checks in `ombh/scanner/frameworks.py`: `framework_debug` (Go pprof/expvar, Rails info, Laravel Ignition/Debugbar, Spring Actuator, Jolokia), `source_disclosure` (backup suffixes and NTFS ADS leaking PHP, Classic ASP, ASP.NET, Python, Ruby, JSP and Perl source), `viewstate` (ASP.NET ViewState MAC validation) and `type_juggling` (PHP loose-comparison login bypass via magic hashes, booleans, `0` and array parameters).
 - Security resource catalog (`ombh/resources.py`) of all 79 lists from [Hack-with-Github/Awesome-Hacking](https://github.com/Hack-with-Github/Awesome-Hacking) mapped to OmniBugHunter check areas, with the `ombh resources` CLI command (`--guide`, `--area`, `--category`, `--search`, `--json`) and `docs/RESOURCES.md`.
 - New OmniLab fixture routes (`/debug/pprof/`, `/rails/info/routes`, `/legacy/checkout.php~`, `/legacy/orders.asp::$DATA`, `/legacy/cart.aspx`, hardened `/legacy/secure.aspx`, `/api/php-login`), 6 golden eval cases (now 40) and a ViewState MAC negative control, plus `assets/ombh-frameworks.jpg`.
+- Agent tooling: `list_checks`, `run_checks` (per-check error isolation), `search_payloads`, `list_findings`, strict tool-argument validation with actionable errors, a repeated-failing-call guard, trace recording for unexpected router errors, and conversation compaction for long runs.
+- Language coverage: Go and Perl stack-trace patterns, Java/.NET/Node.js deserialization markers, and payload sets `ssti.go`, `ssti.perl`, `deserialization.java`, `deserialization.dotnet`, `deserialization.node` (30 sets total).
+- README badges, language/stack coverage matrix and GitHub repository topics.
 
 ### Fixed
 

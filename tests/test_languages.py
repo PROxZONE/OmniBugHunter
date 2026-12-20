@@ -22,6 +22,8 @@ class _Handler(BaseHTTPRequestHandler):
         "/classic": "Microsoft VBScript runtime error '800a000d' Type mismatch: /login.asp, line 12",
         "/java": "java.lang.NullPointerException\n\tat com.example.App.handle(App.java:88)",
         "/node": "ReferenceError: foo is not defined\n    at Object.<anonymous> (/app/server.js:10:5)",
+        "/go": "panic: runtime error: invalid memory address or nil pointer dereference\n\ngoroutine 1 [running]:\nmain.handler()\n\t/app/main.go:42 +0x1d",
+        "/perl": "Can't locate Foo/Bar.pm in @INC at /app/index.pl line 12.",
     }
 
     def log_message(self, *args):
@@ -74,6 +76,16 @@ class _Handler(BaseHTTPRequestHandler):
             marshal_b64 = base64.b64encode(MARSHAL_BYTES).decode()
             self._send(200, f"<html><body>state={marshal_b64}</body></html>")
             return
+        if parsed.path == "/serial-java":
+            java_b64 = base64.b64encode(bytes.fromhex("aced000574000474657374")).decode()
+            self._send(200, f"<html><body>data={java_b64}</body></html>")
+            return
+        if parsed.path == "/serial-dotnet":
+            self._send(200, "<html><body>state=AAEAAAD/////AQAAAAAAAAAMAgAAAFRlc3Q=</body></html>")
+            return
+        if parsed.path == "/serial-node":
+            self._send(200, '<html><body>{"rce":"_$$ND_FUNC$$_function(){return 1}()"}</body></html>')
+            return
         self._send(200, "<html><body>clean</body></html>")
 
 
@@ -119,6 +131,7 @@ class LanguageCheckTests(unittest.TestCase):
         expected = {
             "/py": "Python", "/php": "PHP", "/ruby": "Ruby", "/aspnet": "ASP.NET",
             "/classic": "Classic ASP", "/java": "Java", "/node": "Node.js",
+            "/go": "Go", "/perl": "Perl",
         }
         for path, language in expected.items():
             with self.subTest(path=path):
@@ -148,13 +161,21 @@ class LanguageCheckTests(unittest.TestCase):
         self.assertEqual(XsltInjectionCheck().run(self.make_ctx(DiscoveryResult(endpoints=[ep]))), [])
 
     def test_deserialization_markers_detected(self):
-        discovery = DiscoveryResult(pages=[f"{self.base}/serial", f"{self.base}/marshal"])
+        discovery = DiscoveryResult(
+            pages=[
+                f"{self.base}/serial", f"{self.base}/marshal",
+                f"{self.base}/serial-java", f"{self.base}/serial-dotnet", f"{self.base}/serial-node",
+            ]
+        )
         findings = DeserializationCheck().run(self.make_ctx(discovery))
         tags = {tag for f in findings for tag in f.tags}
         self.assertIn("php serialize()", tags)
         self.assertIn("ruby yaml", tags)
         self.assertIn("python pickle", tags)
         self.assertIn("ruby marshal", tags)
+        self.assertIn("java serialized", tags)
+        self.assertIn(".net binaryformatter", tags)
+        self.assertIn("node.js node-serialize", tags)
         for finding in findings:
             self.assertEqual(finding.bug_class, "deserialization.untrusted")
 

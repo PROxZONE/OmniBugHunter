@@ -115,11 +115,13 @@ class HunterAgent:
         ]
         self._trace({"event": "agent_start", "model_chain": [f"{p}:{m}" for p, m in self.router.chain], "objective": self.objective})
         before = len(self.store)
+        failures: dict[str, int] = {}
         try:
             for step in range(1, self.max_steps + 1):
                 if self.router.total_cost_usd >= self.max_cost_usd:
                     run.stop_reason = "cost_limit"
                     break
+                messages = _compact_messages(messages)
                 try:
                     resp = self.router.complete(messages, tools=TOOL_SCHEMAS)
                 except CostLimitExceeded:
@@ -127,6 +129,10 @@ class HunterAgent:
                     break
                 except LLMError as exc:
                     run.stop_reason = f"llm_error: {exc}"
+                    break
+                except Exception as exc:  # keep the run traceable instead of crashing
+                    run.stop_reason = f"llm_error: {type(exc).__name__}: {exc}"
+                    self._trace({"event": "agent_error", "step": step, "error": f"{type(exc).__name__}: {exc}"})
                     break
                 run.steps = step
                 run.model = f"{resp.provider}:{resp.model}"
@@ -138,7 +144,16 @@ class HunterAgent:
                     messages.append(assistant_tool_call_message(resp))
                     finished = False
                     for tc in resp.tool_calls:
-                        result = self.tools.execute(tc["name"], tc["arguments"], self.approval_fn)
+                        signature = tc["name"] + ":" + json.dumps(tc["arguments"], sort_keys=True, default=str)
+                        if failures.get(signature, 0) >= 2:
+                            result = {"error": f"repeated failing call blocked for {tc['name']}; read the previous error, change the arguments or use another tool"}
+                            self._trace({"event": "tool_retry_blocked", "step": step, "name": tc["name"], "arguments": tc["arguments"]})
+                        else:
+                            result = self.tools.execute(tc["name"], tc["arguments"], self.approval_fn)
+                            if isinstance(result, dict) and result.get("error"):
+                                failures[signature] = failures.get(signature, 0) + 1
+                            else:
+                                failures.pop(signature, None)
                         run.tool_calls.append({"step": step, "name": tc["name"], "arguments": tc["arguments"], "result": _clip(result)})
                         self._trace({"event": "tool_result", "step": step, "name": tc["name"], "arguments": tc["arguments"], "result": _clip(result)})
                         self.log(f"[agent step {step}] {tc['name']} -> {_brief(result)}")
@@ -171,13 +186,38 @@ def _clip(result: Any, limit: int = 2000) -> Any:
     return {"_truncated": text[:limit] + "...", "_original_chars": len(text)}
 
 
+def _compact_messages(messages: list[dict[str, Any]], max_messages: int = 30) -> list[dict[str, Any]]:
+    if len(messages) <= max_messages:
+        return messages
+    head = messages[:2]
+    tail = messages[-(max_messages - 3):]
+    while tail and tail[0].get("role") == "tool":
+        tail = tail[1:]
+    if not tail:
+        tail = messages[-(max_messages - 3):]
+    note = {"role": "user", "content": "(Earlier steps were trimmed to save context. Call list_findings for stored findings if needed.)"}
+    return head + [note] + tail
+
+
 def _brief(result: dict[str, Any]) -> str:
     if result.get("error"):
         return f"error: {result['error'][:120]}"
     if "findings" in result:
         return f"{len(result['findings'])} finding(s)"
     if "results" in result:
-        return "; ".join(f"{r['check']}: {len(r['findings'])}" for r in result["results"])
+        parts = []
+        for r in result["results"]:
+            if r.get("error"):
+                parts.append(f"{r['check']}: error")
+            else:
+                parts.append(f"{r['check']}: {len(r.get('findings', []))}")
+        return "; ".join(parts)
+    if "checks" in result:
+        return f"{len(result['checks'])} checks"
+    if "matches" in result:
+        return f"{len(result['matches'])} payload match(es)"
+    if "categories" in result:
+        return f"{len(result['categories'])} payload categories"
     if "status" in result:
         return f"HTTP {result['status']} ({len(result.get('body', ''))} bytes)"
     if "stored" in result:

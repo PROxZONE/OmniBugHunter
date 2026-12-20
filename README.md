@@ -3,6 +3,12 @@
 [![CI](https://github.com/PROxZONE/OmniBugHunter/actions/workflows/ci.yml/badge.svg)](https://github.com/PROxZONE/OmniBugHunter/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![Tests](https://img.shields.io/badge/tests-119%20passing-brightgreen.svg)](#tests)
+[![Checks](https://img.shields.io/badge/deterministic%20checks-33-blueviolet.svg)](docs/CHECKS.md)
+[![Payloads](https://img.shields.io/badge/payload%20sets-30-ff69b4.svg)](#payload-library-payloadsallthethings)
+[![Providers](https://img.shields.io/badge/LLM%20providers-12-orange.svg)](#providers)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![Security policy](https://img.shields.io/badge/security-policy-blue.svg)](SECURITY.md)
 
 ![OmniBugHunter banner](assets/ombh-banner.jpg)
 
@@ -23,19 +29,33 @@ It is the next step up from prompt-only bundles like `Claude-BugHunter`: instead
 | **HTTP engine** | Scope guard (allowlist, exclusions, wildcard subdomains, SSRF/metadata block), token-bucket rate limit, request budget, timeouts, no auto-redirect across scope, evidence capture with header redaction |
 | **Checks (deterministic)** | `sqli` (error + time), `xss` (reflected), `ssti`, `cmdi` (time-based), `ssrf` (in-process canary), `open_redirect`, `idor` (two-identity BOLA), mass assignment, forced browsing, `jwt` (alg=none, weak HS256 secret, expired accepted), user enumeration, session fixation, missing rate limit, `business_logic` (price tampering, quantity tampering, unbounded quantity, currency swap, duplicate-key pollution, race conditions), `headers`, `cookies`, `cors`, `exposed_files`, `graphql`, `openapi`, `http_methods` (TRACE, dangerous verbs), `path_traversal` (LFI), `crlf_injection`, `host_header` (password-reset poisoning), `csrf`, `backup_files` (SQL dumps, backups, VCS metadata), `nosqli` (error-based), `xxe` (file + OOB canary), `framework_debug` (Go pprof/expvar, Rails info, Laravel Ignition/Debugbar, Spring Actuator, Jolokia), `source_disclosure` (PHP/ASP/ASP.NET/Python/Ruby/JSP/Perl backup suffixes and NTFS ADS), `viewstate` (ASP.NET ViewState MAC validation), `type_juggling` (PHP loose-comparison login bypass) — see [docs/CHECKS.md](docs/CHECKS.md) for the full checklist mapping |
 | **Business logic** | Recipe-driven multi-step flows: price = 0 / negative / 0.01 / tiny / -100000, quantity = 0 / -1 / -100 / 1e9 / 0.5, currency swap, duplicate JSON keys, concurrent race tests (gift cards, coupons, redemptions) with a safe-flow control that must stay silent |
-| **AI layer** | Provider router with fallback chains, retries with backoff on 429/5xx, per-request max tokens, per-run cost cap, JSON-schema tool calling, approval gate for active tools, full JSONL traces (prompts, tool calls, outputs, usage, cost) |
+| **AI layer** | Provider router with fallback chains, retries with backoff on 429/5xx, per-request max tokens, per-run cost cap, JSON-schema tool calling with argument validation, self-repair on tool errors (bounded repeated-call guard, per-check error isolation, context compaction), approval gate for active tools, full JSONL traces (prompts, tool calls, outputs, usage, cost) |
 | **AI triage** | Strict structured output (`is_true_positive`, `confidence`, `severity`, `reason`, `reproduction_steps`, `remediation`), schema validation + one repair retry |
 | **Reporting** | Markdown report, JSON, SARIF 2.1.0, HackerOne-style submission, CVSS 3.1 scoring, CWE mapping, evidence redaction |
 | **Evals** | Golden set (40 cases + 3 negative controls) run against a bundled deliberately-vulnerable local fixture; precision / recall / F1, per-check latency, optional LLM triage metrics |
 | **Resources** | Curated catalog of 79 security lists from [Awesome-Hacking](https://github.com/Hack-with-Github/Awesome-Hacking) mapped to OmniBugHunter check areas (`ombh resources`, [docs/RESOURCES.md](docs/RESOURCES.md)) |
 | **Prompts** | Versioned prompt files (`ombh/prompts/planner.md`, `ombh/prompts/triage.md`) and model-agnostic playbooks (`ombh/prompts/playbooks/*.md`) |
 
+### Language and stack coverage
+
+| Ecosystem | Probes and checks |
+|---|---|
+| Python | `stack_traces` (Traceback, Django/Jinja2/Werkzeug), `ssti.python`, `deserialization.python` (pickle), `source_disclosure`, `exposed_files` |
+| PHP | `stack_traces`, `ssti.php`, `php.type_juggling`, `deserialization.php`, `source_disclosure`, `exposed_files`, `backup_files` |
+| Ruby | `stack_traces`, `ssti.ruby`, `deserialization.ruby` (Marshal/YAML), `framework_debug` (Rails), `source_disclosure` |
+| ASP.NET / Classic ASP | `stack_traces`, `viewstate` (MAC validation), `ssti.asp`, `deserialization.dotnet`, `source_disclosure` (`.aspx`, `.asp`, `::$DATA`), `exposed_files` (`web.config`, `Trace.axd`, `elmah.axd`, `global.asax`) |
+| Java | `stack_traces`, `ssti.java`, `deserialization.java` (`AC ED 00 05`), `framework_debug` (Spring Actuator, Jolokia), `source_disclosure` (JSP) |
+| Node.js / JavaScript | `stack_traces`, `ssti.js`, `deserialization.node` (node-serialize), `framework_debug` |
+| Go | `stack_traces` (panic/goroutine), `ssti.go` (text/template), `framework_debug` (pprof/expvar) |
+| Perl | `stack_traces` (`@INC`, `at ... line N`), `ssti.perl` (Template Toolkit/Mason), `source_disclosure` |
+| XSLT | `xslt` injection check and payload set |
+
 ### Compared with Claude-BugHunter
 
 | | Claude-BugHunter | OmniBugHunter |
 |---|---|---|
 | Works with | Claude Code only | Any LLM provider, with automatic fallback |
-| Scanning | Instructions/prompt skills | Working Python engine + 33 deterministic checks + language/framework-aware probes (Python, ASP.NET, XSLT, Classic ASP, PHP, Ruby, Java, Node.js, Go, Rails, Laravel, Spring) + business-logic flows + payload library curated from PayloadsAllTheThings + Awesome-Hacking resource catalog |
+| Scanning | Instructions/prompt skills | Working Python engine + 33 deterministic checks + language/framework-aware probes (Python, ASP.NET, XSLT, Classic ASP, PHP, Ruby, Java, Node.js, Go, Perl, Rails, Laravel, Spring) + business-logic flows + 30 payload sets curated from PayloadsAllTheThings + Awesome-Hacking resource catalog |
 | Business logic | Methodology text | Executable price/quantity/currency/pollution/race tests with baseline comparison |
 | Safety controls | Guidance only | Enforced in code: authorization gate, URL allowlist, rate limit, request budget, tool approval, cost cap |
 | Evidence | Manual | Captured requests/responses, redacted, attached to findings |
@@ -219,7 +239,7 @@ Run without installing: `python3 -m ombh <command>`.
 
 ### Payload library (PayloadsAllTheThings)
 
-Bundled payload sets are curated from [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings) (MIT): `sqli.error`, `sqli.time`, `sqli.auth_bypass`, `xss`, `ssti`, `cmdi`, `path_traversal`, `ldap`, `nosql`, `crlf`, `open_redirect`, `ssrf`, `jwt.weak_secrets` and `cors.origins`, plus language-specific sets `ssti.python`, `ssti.php`, `ssti.ruby`, `ssti.asp`, `ssti.java`, `ssti.js`, `xslt`, `php.type_juggling`, `deserialization.php`, `deserialization.python` and `deserialization.ruby`. If a local clone exists (sibling folder, `OMBH_PAYLOADS_DIR`, or `--source`), its Intruder wordlists are merged into the library automatically.
+Bundled payload sets are curated from [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings) (MIT): `sqli.error`, `sqli.time`, `sqli.auth_bypass`, `xss`, `ssti`, `cmdi`, `path_traversal`, `ldap`, `nosql`, `crlf`, `open_redirect`, `ssrf`, `jwt.weak_secrets` and `cors.origins`, plus language-specific sets `ssti.python`, `ssti.php`, `ssti.ruby`, `ssti.asp`, `ssti.java`, `ssti.js`, `ssti.go`, `ssti.perl`, `xslt`, `php.type_juggling`, `deserialization.php`, `deserialization.python`, `deserialization.ruby`, `deserialization.java`, `deserialization.dotnet` and `deserialization.node`. If a local clone exists (sibling folder, `OMBH_PAYLOADS_DIR`, or `--source`), its Intruder wordlists are merged into the library automatically.
 
 ```bash
 git clone --depth 1 https://github.com/swisskyrepo/PayloadsAllTheThings.git ../PayloadsAllTheThings
@@ -245,11 +265,15 @@ python3 -m ombh resources --search "payloads"   # keyword search
 |---|---|---|
 | `list_endpoints` | safe | none |
 | `http_probe` | safe for GET/HEAD/OPTIONS, **active** for POST/PUT/PATCH | active calls require approval |
+| `list_checks` | safe | none |
 | `run_check` | active | requires approval |
+| `run_checks` | active | requires approval; one failing check does not stop the rest |
+| `search_payloads` | safe | none |
+| `list_findings` | safe | none |
 | `create_finding` | safe | none |
 | `finish` | safe | none |
 
-The agent has hard limits on steps (`--max-steps`) and spend (`--max-cost`); traces record every prompt, tool call, tool output and model usage in `--trace-dir`.
+Tool arguments are validated against their schemas before execution, so a malformed call returns an actionable error the agent can correct on the next step. The same failing call is blocked after two attempts, unexpected router errors are recorded in the trace instead of crashing the run, and long conversations are compacted to stay within context. The agent has hard limits on steps (`--max-steps`) and spend (`--max-cost`); traces record every prompt, tool call, tool output and model usage in `--trace-dir`.
 
 ---
 
@@ -274,7 +298,7 @@ With a provider key, add `--llm openai:gpt-4o-mini` to also run AI triage over e
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -t .    # 112 tests, ~33s, no network or API keys needed
+python3 -m unittest discover -s tests -t .    # 119 tests, ~35s, no network or API keys needed
 # or, with pytest:
 python3 -m pytest -q
 ```
@@ -304,7 +328,7 @@ ombh/
     business.py          price/qty/currency/pollution/race engine
     web.py               HTTP methods, LFI, CRLF, host header, CSRF, backups, NoSQL, XXE
     advanced.py          LDAP injection, HTTP parameter pollution
-    languages.py         stack traces (Python/ASP.NET/Classic ASP/PHP/Ruby/Java/Node), XSLT, deserialization
+    languages.py         stack traces (Python/ASP.NET/Classic ASP/PHP/Ruby/Java/Node/Go/Perl), XSLT, deserialization (PHP/Python/Ruby/Java/.NET/Node)
     frameworks.py        framework debug portals, backup source disclosure, ASP.NET ViewState MAC, PHP type juggling
     engine.py            orchestration, stats, trace
   payloads.py            payload library (curated from PayloadsAllTheThings) + external corpus loader

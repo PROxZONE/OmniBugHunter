@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
+from .. import payloads as payload_lib
 from ..models import SEVERITY_ORDER, Finding
 from ..scope import ScopeViolation
 from ..store import FindingsStore
@@ -51,10 +52,44 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         ["method", "url"],
     ),
     _fn(
+        "list_checks",
+        "List every deterministic security check available to run_check/run_checks, with its risk level, bug class and description. Safe, read-only.",
+        {},
+    ),
+    _fn(
         "run_check",
-        "Run one deterministic security check (sqli, xss, ssti, cmdi, ssrf, open_redirect, idor, jwt, auth, business_logic, headers, cookies, cors, exposed_files, graphql, openapi) and store its findings. Risk: active.",
-        {"check": {"type": "string", "description": "Check name from the list."}},
+        "Run one deterministic security check by name (use list_checks to see all names) and store its findings. Risk: active.",
+        {"check": {"type": "string", "description": "Check name from list_checks."}},
         ["check"],
+    ),
+    _fn(
+        "run_checks",
+        "Run several deterministic security checks in one call; a failing check is reported without stopping the others. Risk: active.",
+        {
+            "checks": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Check names from list_checks.",
+            }
+        },
+        ["checks"],
+    ),
+    _fn(
+        "search_payloads",
+        "Search the bundled PayloadsAllTheThings payload library by keyword and/or category. With no arguments, returns available categories and counts. Safe, read-only.",
+        {
+            "query": {"type": "string", "description": "Substring to match inside payloads (case-insensitive)."},
+            "category": {"type": "string", "description": "Payload category key, e.g. sqli.error."},
+            "limit": {"type": "integer", "description": "Maximum matches to return (default 20)"},
+        },
+    ),
+    _fn(
+        "list_findings",
+        "List findings recorded so far in this engagement, optionally filtered by severity. Safe, read-only.",
+        {
+            "limit": {"type": "integer", "description": "Maximum findings to return (default 40)"},
+            "severity": {"type": "string", "enum": SEVERITY_ORDER},
+        },
     ),
     _fn(
         "create_finding",
@@ -86,12 +121,73 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
 TOOL_RISK: dict[str, str] = {
     "list_endpoints": "safe",
     "http_probe": "safe",  # upgraded to active per-call for non-GET methods
+    "list_checks": "safe",
     "run_check": "active",
+    "run_checks": "active",
+    "search_payloads": "safe",
+    "list_findings": "safe",
     "create_finding": "safe",
     "finish": "safe",
 }
 
 MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+_SCHEMA_BY_NAME: dict[str, dict[str, Any]] = {t["function"]["name"]: t["function"]["parameters"] for t in TOOL_SCHEMAS}
+
+
+def _type_ok(value: Any, expected: str) -> bool:
+    if expected == "string":
+        return isinstance(value, str)
+    if expected == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if expected == "boolean":
+        return isinstance(value, bool)
+    if expected == "object":
+        return isinstance(value, dict)
+    if expected == "array":
+        return isinstance(value, list)
+    return True
+
+
+def _validate_value(field: str, value: Any, spec: dict[str, Any]) -> None:
+    expected = spec.get("type")
+    if expected and not _type_ok(value, expected):
+        raise ToolError(f"argument {field!r} must be {expected}, got {type(value).__name__}")
+    enum = spec.get("enum")
+    if enum is not None:
+        if value not in enum and not (isinstance(value, str) and value.upper() in {str(e).upper() for e in enum}):
+            raise ToolError(f"argument {field!r} must be one of {enum}, got {value!r}")
+    if expected == "array" and isinstance(spec.get("items"), dict):
+        for i, item in enumerate(value):
+            _validate_value(f"{field}[{i}]", item, spec["items"])
+    if expected == "object":
+        extra_spec = spec.get("additionalProperties")
+        if isinstance(extra_spec, dict):
+            for key, item in value.items():
+                _validate_value(f"{field}.{key}", item, extra_spec)
+
+
+def validate_args(name: str, args: dict[str, Any]) -> None:
+    schema = _SCHEMA_BY_NAME.get(name)
+    if schema is None:
+        raise ToolError(f"unknown tool {name!r}; available: {sorted(TOOL_RISK)}")
+    props = schema.get("properties", {})
+    missing = [key for key in schema.get("required", []) if key not in args or args[key] is None]
+    if missing:
+        raise ToolError(f"missing required argument(s): {', '.join(missing)}; expected properties: {sorted(props)}")
+    unexpected = [key for key in args if key not in props]
+    if unexpected:
+        raise ToolError(f"unexpected argument(s): {', '.join(unexpected)}; allowed: {sorted(props)}")
+    for key, value in args.items():
+        if value is None:
+            continue
+        _validate_value(key, value, props[key])
+
+
+def _ensure_scanner_loaded() -> None:
+    from ..scanner import engine as _engine  # noqa: F401  (registers all checks)
 
 
 class ToolRegistry:
@@ -112,7 +208,12 @@ class ToolRegistry:
         if not isinstance(args, dict):
             args = {}
         if name not in TOOL_RISK:
-            return {"error": f"unknown tool {name!r}"}
+            return {"error": f"unknown tool {name!r}; available: {sorted(TOOL_RISK)}"}
+        try:
+            validate_args(name, args)
+        except ToolError as exc:
+            self.audit.append({"tool": name, "risk": TOOL_RISK.get(name, "active"), "args": args, "approved": False, "validation_error": str(exc)})
+            return {"error": f"invalid arguments for {name}: {exc}"}
         risk = self.risk_of(name, args)
         approved = True
         if risk != "safe":
@@ -132,7 +233,7 @@ class ToolRegistry:
 
     def _dispatch(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         if name == "list_endpoints":
-            limit = int(args.get("limit") or 60)
+            limit = max(1, min(int(args.get("limit") or 60), 200))
             eps = self.ctx.discovery.endpoints[:limit]
             return {
                 "base_url": self.ctx.base_url,
@@ -158,25 +259,79 @@ class ToolRegistry:
                 "body": resp.body[: self.max_body],
                 "error": resp.error,
             }
-        if name == "run_check":
-            from ..scanner.base import get_checks, all_check_names
+        if name == "list_checks":
+            _ensure_scanner_loaded()
+            from ..scanner.base import get_checks
 
-            check_name = args["check"]
-            if check_name not in all_check_names():
-                raise ToolError(f"unknown check {check_name!r}; available: {all_check_names()}")
-            checks = get_checks([check_name], active=True)
-            out = []
-            for check in checks:
-                found = check.run(self.ctx) or []
-                added = self.store.extend(found)
-                for f in found:
-                    f.source = self.source_label
-                out.append({"check": check.name, "findings": [{"title": f.title, "severity": f.severity, "bug_class": f.bug_class, "url": f.url, "parameter": f.parameter, "confidence": f.confidence} for f in found], "new": added})
-            return {"results": out}
+            return {
+                "checks": [
+                    {"name": c.name, "risk": c.risk, "bug_class": c.bug_class, "description": c.description}
+                    for c in get_checks(active=True)
+                ]
+            }
+        if name == "run_check":
+            return self._run_checks([args["check"]])
+        if name == "run_checks":
+            return self._run_checks(list(dict.fromkeys(args["checks"])))
+        if name == "search_payloads":
+            limit = max(1, min(int(args.get("limit") or 20), 100))
+            category = args.get("category")
+            query = args.get("query")
+            categories = payload_lib.list_categories()
+            keys = [c.key for c in categories]
+            if category is not None and category not in keys:
+                raise ToolError(f"unknown payload category {category!r}; available: {keys}")
+            if not query:
+                if category:
+                    items = payload_lib.get_payloads(category)
+                    return {"category": category, "total": len(items), "payloads": items[:limit]}
+                return {
+                    "categories": [
+                        {"key": c.key, "title": c.title, "count": len(c.payloads)} for c in categories
+                    ]
+                }
+            hits = payload_lib.search(str(query))
+            matches: list[dict[str, str]] = []
+            for key, items in hits.items():
+                if category is not None and key != category:
+                    continue
+                for item in items:
+                    matches.append({"category": key, "payload": item})
+                    if len(matches) >= limit:
+                        break
+                if len(matches) >= limit:
+                    break
+            return {"query": query, "category": category, "count": len(matches), "matches": matches}
+        if name == "list_findings":
+            limit = max(1, min(int(args.get("limit") or 40), 200))
+            severity = args.get("severity")
+            all_findings = self.store.all()
+            selected = [f for f in all_findings if not severity or f.severity.lower() == str(severity).lower()]
+            return {
+                "total": len(all_findings),
+                "findings": [
+                    {
+                        "id": f.id,
+                        "title": f.title,
+                        "severity": f.severity,
+                        "bug_class": f.bug_class,
+                        "url": f.url,
+                        "method": f.method,
+                        "parameter": f.parameter,
+                        "confidence": f.confidence,
+                        "source": f.source,
+                        "evidence_count": len(f.evidence),
+                    }
+                    for f in selected[:limit]
+                ],
+            }
         if name == "create_finding":
-            sev = args.get("severity", "medium").lower()
+            sev = str(args.get("severity", "medium")).lower()
             if sev not in SEVERITY_ORDER:
                 raise ToolError(f"severity must be one of {SEVERITY_ORDER}")
+            confidence = str(args.get("confidence", "likely")).lower()
+            if confidence not in ("confirmed", "likely", "heuristic"):
+                raise ToolError("confidence must be one of ['confirmed', 'likely', 'heuristic']")
             finding = Finding(
                 title=str(args["title"])[:200],
                 bug_class=str(args["bug_class"])[:120],
@@ -184,7 +339,7 @@ class ToolRegistry:
                 url=str(args["url"])[:500],
                 method=str(args.get("method", "GET")).upper()[:10],
                 parameter=str(args.get("parameter", ""))[:120],
-                confidence=args.get("confidence", "likely"),
+                confidence=confidence,
                 description=str(args.get("description", ""))[:2000],
                 impact=str(args.get("impact", ""))[:1000],
                 remediation=str(args.get("remediation", ""))[:1000],
@@ -199,6 +354,48 @@ class ToolRegistry:
         if name == "finish":
             return {"finished": True, "summary": args.get("summary", ""), "untested": args.get("untested", [])}
         raise ToolError(f"unhandled tool {name}")
+
+    def _run_checks(self, names: list[str]) -> dict[str, Any]:
+        _ensure_scanner_loaded()
+        from ..scanner.base import get_checks, all_check_names
+
+        available = all_check_names()
+        unknown = [name for name in names if name not in available]
+        if unknown:
+            raise ToolError(f"unknown check(s) {unknown}; available: {available}")
+        by_name = {c.name: c for c in get_checks(active=True)}
+        out: list[dict[str, Any]] = []
+        for check_name in names:
+            check = by_name.get(check_name)
+            if check is None:
+                out.append({"check": check_name, "error": f"check {check_name!r} not available"})
+                continue
+            try:
+                found = check.run(self.ctx) or []
+            except Exception as exc:
+                out.append({"check": check_name, "error": f"{type(exc).__name__}: {exc}"})
+                continue
+            for f in found:
+                f.source = self.source_label
+            added = self.store.extend(found)
+            out.append(
+                {
+                    "check": check.name,
+                    "findings": [
+                        {
+                            "title": f.title,
+                            "severity": f.severity,
+                            "bug_class": f.bug_class,
+                            "url": f.url,
+                            "parameter": f.parameter,
+                            "confidence": f.confidence,
+                        }
+                        for f in found
+                    ],
+                    "new": added,
+                }
+            )
+        return {"results": out}
 
 
 def assistant_tool_call_message(resp: LLMResponse) -> dict[str, Any]:

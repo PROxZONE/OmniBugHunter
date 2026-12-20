@@ -56,6 +56,18 @@ STACK_TRACE_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
         re.compile(r"at Object\.<anonymous> \(.*:\d+:\d+\)"),
         re.compile(r"/node_modules/.*\.js:\d+"),
     ),
+    "Go": (
+        re.compile(r"goroutine \d+ \[(?:running|sleeping|chan receive|select)\]"),
+        re.compile(r"runtime error: (?:invalid memory address|slice bounds out of range|index out of range|nil pointer dereference)"),
+        re.compile(r"panic: .*(?:\n|\Z)"),
+        re.compile(r"\.go:\d+(?: \+0x[0-9a-f]+)?"),
+    ),
+    "Perl": (
+        re.compile(r"\bat [\w/.-]+\.p[lm] line \d+\.?"),
+        re.compile(r"Can't locate .* in @INC"),
+        re.compile(r"Use of uninitialized value .* at .* line \d+"),
+        re.compile(r"(?:CGI::Carp|Mason::Exception|Template::Exception)"),
+    ),
 }
 STACK_PROBES = ("'", '"', "{{7*7}}", "]")
 
@@ -77,6 +89,9 @@ PHP_SERIAL_RE = re.compile(r'(?:^|[;=:,\s])(?:O:\d+:"[A-Za-z0-9_\\]+":\d+:\{|a:\
 RUBY_YAML_RE = re.compile(r"!ruby/object:[A-Za-z0-9_:]+")
 PICKLE_B64_RE = re.compile(r"(?<![A-Za-z0-9+/])([A-Za-z0-9+/]{16,}={0,2})")
 MARSHAL_B64_RE = re.compile(r"(?<![A-Za-z0-9+/])(BAh[A-Za-z0-9+/=]{4,})")
+JAVA_SERIAL_RE = re.compile(r"(?<![A-Za-z0-9+/])(rO0AB[A-Za-z0-9+/=]{4,})")
+DOTNET_SERIAL_RE = re.compile(r"(?<![A-Za-z0-9+/])(AAEAAAD/{3,}[A-Za-z0-9+/=]*)")
+NODE_SERIAL_RE = re.compile(r"_\$\$ND_FUNC\$\$_")
 
 
 def _probe(ctx: ScanContext, ep: DiscoveredEndpoint, param: str, value: str):
@@ -205,12 +220,30 @@ def _is_marshal_token(token: str) -> bool:
     return raw.startswith(b"\x04\x08")
 
 
+def _is_java_token(token: str) -> bool:
+    try:
+        raw = base64.b64decode(token + "=" * (-len(token) % 4), validate=False)
+    except Exception:
+        return False
+    return raw.startswith(b"\xac\xed\x00\x05")
+
+
+def _is_dotnet_token(token: str) -> bool:
+    try:
+        raw = base64.b64decode(token + "=" * (-len(token) % 4), validate=False)
+    except Exception:
+        return False
+    return raw.startswith(b"\x00\x01\x00\x00\x00\xff\xff\xff\xff")
+
+
 def _deser_markers(text: str) -> set[str]:
     found: set[str] = set()
     if PHP_SERIAL_RE.search(text):
         found.add("PHP serialize()")
     if RUBY_YAML_RE.search(text):
         found.add("Ruby YAML")
+    if NODE_SERIAL_RE.search(text):
+        found.add("Node.js node-serialize")
     for token in MARSHAL_B64_RE.findall(text):
         if _is_marshal_token(token):
             found.add("Ruby Marshal")
@@ -218,6 +251,14 @@ def _deser_markers(text: str) -> set[str]:
     for token in PICKLE_B64_RE.findall(text):
         if _is_pickle_token(token):
             found.add("Python pickle")
+            break
+    for token in JAVA_SERIAL_RE.findall(text):
+        if _is_java_token(token):
+            found.add("Java serialized")
+            break
+    for token in DOTNET_SERIAL_RE.findall(text):
+        if _is_dotnet_token(token):
+            found.add(".NET BinaryFormatter")
             break
     return found
 
@@ -227,7 +268,7 @@ class DeserializationCheck(Check):
     name = "deserialization"
     bug_class = "deserialization.untrusted"
     risk = "safe"
-    description = "Serialized objects exposed in cookies or responses (PHP, Python pickle, Ruby Marshal/YAML)"
+    description = "Serialized objects exposed in cookies or responses (PHP, Python pickle, Ruby Marshal/YAML, Java, .NET, Node.js)"
 
     def run(self, ctx: ScanContext) -> list[Finding]:
         findings: list[Finding] = []

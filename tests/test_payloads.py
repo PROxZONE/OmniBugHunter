@@ -18,8 +18,10 @@ class PayloadLibraryTests(unittest.TestCase):
             "path_traversal", "ldap", "nosql", "crlf", "open_redirect", "ssrf",
             "jwt.weak_secrets", "cors.origins",
             "ssti.python", "ssti.php", "ssti.ruby", "ssti.asp", "ssti.java", "ssti.js",
+            "ssti.go", "ssti.perl",
             "xslt", "php.type_juggling",
             "deserialization.php", "deserialization.python", "deserialization.ruby",
+            "deserialization.java", "deserialization.dotnet", "deserialization.node",
         ):
             self.assertIn(expected, keys)
         for cat in categories:

@@ -33,8 +33,8 @@ OmniBugHunter runs 33 deterministic checks. Each check has a stable name (used w
 | `ldap` | `injection.ldap` | active | CWE-90 | Error-based LDAP injection in query/form parameters |
 | `hpp` | `injection.http_parameter_pollution` | active | CWE-235 | HTTP parameter pollution: duplicate parameters change the server-side value |
 | `xslt` | `injection.xslt` | active | CWE-91 | XSLT stylesheet injection: arithmetic evaluation or processor error |
-| `stack_traces` | `exposure.stack_trace` | active | CWE-209 | Verbose stack traces for Python, PHP, Ruby, ASP.NET, Classic ASP, Java and Node.js |
-| `deserialization` | `deserialization.untrusted` | safe | CWE-502 | PHP serialize(), Python pickle, Ruby Marshal/YAML markers in cookies/responses |
+| `stack_traces` | `exposure.stack_trace` | active | CWE-209 | Verbose stack traces for Python, PHP, Ruby, ASP.NET, Classic ASP, Java, Node.js, Go and Perl |
+| `deserialization` | `deserialization.untrusted` | safe | CWE-502 | PHP serialize(), Python pickle, Ruby Marshal/YAML, Java serialization, .NET BinaryFormatter and Node.js node-serialize markers in cookies/responses |
 | `framework_debug` | `exposure.framework_debug` | safe | CWE-215 | Go pprof/expvar, Rails info routes/properties, Laravel Ignition health-check and Debugbar, Spring Boot Actuator index/mappings, Jolokia JMX |
 | `source_disclosure` | `exposure.source_disclosure` | active | CWE-540 | Backup suffixes (`~`, `.bak`, `.old`, `.orig`, `.swp`, `.save`, `.phps`, `.txt`) and NTFS ADS (`::$DATA`) leaking PHP, Classic ASP, ASP.NET, Python, Ruby, JSP and Perl source |
 | `viewstate` | `misconfig.viewstate_mac` | active | CWE-345 | ASP.NET `__VIEWSTATE` tampering accepted without a MAC validation error |
@@ -42,7 +42,7 @@ OmniBugHunter runs 33 deterministic checks. Each check has a stable name (used w
 
 ## Payload library
 
-The built-in payload sets are curated from [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings) (MIT) and cover SQLi (error, time, auth bypass), XSS, SSTI (Python, PHP, Ruby, ASP.NET, Java, JS), command injection, path traversal/LFI, LDAP, NoSQL, CRLF, open redirect, SSRF, JWT weak secrets, CORS origin probes, XSLT injection, PHP type juggling and PHP/Python/Ruby deserialization markers. `ombh payloads` lists categories and counts, `--search` queries payloads, and `--category` prints a set.
+The built-in payload sets are curated from [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings) (MIT) and cover SQLi (error, time, auth bypass), XSS, SSTI (Python, PHP, Ruby, ASP.NET, Java, JS, Go, Perl), command injection, path traversal/LFI, LDAP, NoSQL, CRLF, open redirect, SSRF, JWT weak secrets, CORS origin probes, XSLT injection, PHP type juggling and PHP/Python/Ruby/Java/.NET/Node.js deserialization markers. `ombh payloads` lists categories and counts, `--search` queries payloads, and `--category` prints a set.
 
 To extend probes with the full wordlists, clone the corpus next to the repo (or set `OMBH_PAYLOADS_DIR` / pass `--source`):
 
@@ -60,7 +60,7 @@ python3 -m ombh payloads --category sqli.error --limit 20
 | Checklist category | Covered by |
 |---|---|
 | Injection (SQLi, NoSQLi, XSS, SSTI, CMDi, CRLF, XXE, LFI/path traversal, LDAP, HPP, XSLT) | `sqli`, `nosqli`, `xss`, `ssti`, `cmdi`, `crlf_injection`, `xxe`, `path_traversal`, `ldap`, `hpp`, `xslt` |
-| Language-specific exposure (Python, PHP, Ruby, ASP.NET, Classic ASP, Java, Node.js) | `stack_traces`, `deserialization`, `source_disclosure`, `viewstate`, `exposed_files` |
+| Language-specific exposure (Python, PHP, Ruby, ASP.NET, Classic ASP, Java, Node.js, Go, Perl) | `stack_traces`, `deserialization`, `source_disclosure`, `viewstate`, `exposed_files` |
 | Framework debug and profiling exposure (Go, Rails, Laravel, Spring, Jolokia) | `framework_debug`, `exposed_files` |
 | Authentication logic flaws (type juggling, ViewState, JWT) | `type_juggling`, `viewstate`, `jwt`, `auth` |
 | Authentication and session (enumeration, rate limit, session fixation, JWT) | `auth`, `jwt`, `cookies` |
