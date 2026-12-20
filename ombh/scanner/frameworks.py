@@ -36,7 +36,7 @@ class FrameworkDebugCheck(Check):
         for path, framework, title, severity, cwe, markers in DEBUG_ENDPOINTS:
             url = urljoin(origin + "/", path.lstrip("/"))
             resp = ctx.client.get(url)
-            if resp.status != 200:
+            if not (200 <= resp.status < 300):
                 continue
             low = resp.body.lower()
             if not all(m in low for m in markers):
@@ -134,7 +134,7 @@ class SourceDisclosureCheck(Check):
             for suffix in variants:
                 probe_url = script_url + suffix
                 resp = ctx.client.get(probe_url)
-                if resp.status != 200 or not resp.body.strip():
+                if not (200 <= resp.status < 300) or not resp.body.strip():
                     continue
                 low = resp.body.lower()
                 marker = next((m for m in markers if m in low), None)
@@ -208,7 +208,7 @@ class ViewStateCheck(Check):
                 urls.append(clean)
         for page_url in urls[:15]:
             resp = ctx.client.get(page_url)
-            if resp.status != 200 or "__viewstate" not in resp.body.lower():
+            if not (200 <= resp.status < 300) or "__viewstate" not in resp.body.lower():
                 continue
             fields = _hidden_fields(resp.body)
             token = fields.get("__VIEWSTATE", "")
@@ -221,7 +221,7 @@ class ViewStateCheck(Check):
             low = check_resp.body.lower()
             if any(m in low for m in _VIEWSTATE_MAC_MARKERS):
                 continue
-            if check_resp.status not in (200, 201, 204):
+            if not (200 <= check_resp.status < 300):
                 continue
             findings.append(
                 Finding(
