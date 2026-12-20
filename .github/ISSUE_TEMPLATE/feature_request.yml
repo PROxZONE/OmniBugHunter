@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest an improvement or new check
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do, and what is missing or awkward today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: guardrails
+    attributes:
+      label: Guardrails
+      options:
+        - label: This request keeps the scope guard, authorization requirement and approval gate intact.
+          required: true
+        - label: This request does not add credential cracking, brute force, DoS or destructive behavior.
+          required: true

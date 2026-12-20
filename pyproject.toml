@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,14 +8,33 @@ version = "1.0.0"
 description = "Model-agnostic autonomous bug-hunting engine: deterministic scanners, scope guard, AI triage and evals"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
-authors = [{ name = "elementalsouls" }]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "PROxZONE" }]
 keywords = ["bug-bounty", "security", "llm", "pentest", "appsec"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Information Technology",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security",
+]
 dependencies = []
 
 [project.optional-dependencies]
 llm = ["litellm>=1.40"]
 dev = ["pytest>=8"]
+
+[project.urls]
+Homepage = "https://github.com/PROxZONE/OmniBugHunter"
+Repository = "https://github.com/PROxZONE/OmniBugHunter"
+Issues = "https://github.com/PROxZONE/OmniBugHunter/issues"
+Changelog = "https://github.com/PROxZONE/OmniBugHunter/blob/main/CHANGELOG.md"
+Security = "https://github.com/PROxZONE/OmniBugHunter/blob/main/SECURITY.md"
 
 [project.scripts]
 ombh = "ombh.cli:main"
@@ -24,4 +43,7 @@ ombh = "ombh.cli:main"
 include = ["ombh*"]
 
 [tool.setuptools.package-data]
-ombh = ["../prompts/*.md"]
+ombh = ["py.typed", "prompts/*.md", "prompts/playbooks/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

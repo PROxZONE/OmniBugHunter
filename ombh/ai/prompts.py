@@ -41,6 +41,7 @@ def prompts_dir() -> Path:
     candidates = [
         Path(__file__).resolve().parent.parent / "prompts",
         Path.cwd() / "prompts",
+        Path.cwd() / "ombh" / "prompts",
     ]
     for c in candidates:
         if c.is_dir():

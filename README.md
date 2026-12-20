@@ -1,5 +1,9 @@
 # OmniBugHunter
 
+[![CI](https://github.com/PROxZONE/OmniBugHunter/actions/workflows/ci.yml/badge.svg)](https://github.com/PROxZONE/OmniBugHunter/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+
 **A model-agnostic autonomous bug-hunting engine for authorized security testing.** Works with any LLM (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral, Together, xAI, Fireworks, local Ollama, or anything through LiteLLM), ships a real deterministic scanner with 16 checks, a scope-guarded HTTP engine, an AI tool-calling agent, structured AI triage, reports in Markdown / JSON / SARIF / HackerOne format, and a golden eval set.
 
 It is the next step up from prompt-only bundles like `Claude-BugHunter`: instead of instructions a model may ignore, the rules (scope, rate limits, request budget, tool approval, cost caps) are enforced in code, and every model call is traced with tokens, latency and cost.
@@ -19,7 +23,7 @@ It is the next step up from prompt-only bundles like `Claude-BugHunter`: instead
 | **AI triage** | Strict structured output (`is_true_positive`, `confidence`, `severity`, `reason`, `reproduction_steps`, `remediation`), schema validation + one repair retry |
 | **Reporting** | Markdown report, JSON, SARIF 2.1.0, HackerOne-style submission, CVSS 3.1 scoring, CWE mapping, evidence redaction |
 | **Evals** | Golden set (28 cases + 2 negative controls) run against a bundled deliberately-vulnerable local fixture; precision / recall / F1, per-check latency, optional LLM triage metrics |
-| **Prompts** | Versioned prompt files (`prompts/planner.md`, `prompts/triage.md`) and model-agnostic playbooks (`prompts/playbooks/*.md`) |
+| **Prompts** | Versioned prompt files (`ombh/prompts/planner.md`, `ombh/prompts/triage.md`) and model-agnostic playbooks (`ombh/prompts/playbooks/*.md`) |
 
 ### Compared with Claude-BugHunter
 
@@ -40,7 +44,7 @@ It is the next step up from prompt-only bundles like `Claude-BugHunter`: instead
 Requirements: Python 3.10+ (no third-party packages for the core; `litellm` optional).
 
 ```bash
-git clone https://github.com/elementalsouls/OmniBugHunter.git
+git clone https://github.com/PROxZONE/OmniBugHunter.git
 cd OmniBugHunter
 
 # 1. Run the eval against the bundled local lab (no API keys needed)
@@ -231,7 +235,9 @@ With a provider key, add `--llm openai:gpt-4o-mini` to also run AI triage over e
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -t .    # 59 tests, ~13s, no network or API keys needed
+python3 -m unittest discover -s tests -t .    # 62 tests, ~13s, no network or API keys needed
+# or, with pytest:
+python3 -m pytest -q
 ```
 
 Coverage: scope guard, CVSS scoring and redaction, provider request/response formats for OpenAI-compatible, Anthropic and Gemini, retry + fallback chain, cost caps, trace contents, an end-to-end agent round trip over real HTTP to a local mock LLM server, tool approval and scope enforcement, triage schema validation/retries, reports, CLI pipeline, business-logic findings and the full golden eval.
@@ -267,7 +273,7 @@ ombh/
   reporting/report.py    Markdown, JSON, SARIF, HackerOne
   lab/app.py             deliberately vulnerable local fixture (127.0.0.1 only)
   evals.py               golden-set runner + scorer
-prompts/                 planner.md, triage.md, playbooks/*.md
+  prompts/               planner.md, triage.md, playbooks/*.md (bundled in the package)
 evals/                   golden.json, recipe.json, run_eval.py
 tests/                   unittest suite
 ```
@@ -280,6 +286,10 @@ tests/                   unittest suite
 - Finding text and evidence can contain target data; traces and findings are written locally and are git-ignored in `engagements/`, `runs/`, `traces/` by default. Review reports before sharing.
 - The bundled lab (`ombh lab`) is intentionally vulnerable and must never be exposed publicly; the command injection sink emulates `sleep` and does not execute a shell.
 - Automated findings are leads. Validate each one manually and follow the program's disclosure rules before submitting.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, test commands and review expectations. Please report vulnerabilities in OmniBugHunter itself privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
