@@ -1,4 +1,3 @@
-import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -13,15 +12,11 @@ class LauncherTests(unittest.TestCase):
             self.assertTrue((SCRIPTS / name).is_file(), name)
 
     def test_shell_launchers_have_valid_syntax(self):
-        if not shutil.which("sh"):
-            self.skipTest("sh not available")
         for name in ("ombh.sh", "install.sh"):
             result = subprocess.run(["sh", "-n", str(SCRIPTS / name)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_shell_launcher_runs_module(self):
-        if not shutil.which("sh"):
-            self.skipTest("sh not available")
         result = subprocess.run(["sh", str(SCRIPTS / "ombh.sh"), "--version"], capture_output=True, text=True, cwd="/")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("omnibughunter", result.stdout.lower())
