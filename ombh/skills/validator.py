@@ -225,13 +225,13 @@ def check_manifest(root: Path, report: ValidationReport) -> None:
 
 def _stdlib_names() -> set[str]:
     names = getattr(sys, "stdlib_module_names", None)
-    if names:
-        return set(names)
-    return {
+    result = set(names) if names else {
         "abc", "argparse", "ast", "dataclasses", "datetime", "errno", "fnmatch", "hashlib",
         "json", "math", "os", "pathlib", "re", "shutil", "socket", "stat", "sys", "tempfile",
         "textwrap", "time", "typing", "urllib", "uuid", "__future__",
     }
+    result.add("tomllib")
+    return result
 
 
 def _imports_for(path: Path) -> tuple[set[str], set[str]]:
@@ -262,6 +262,86 @@ def _imports_for(path: Path) -> tuple[set[str], set[str]]:
     return external, dynamic
 
 
+def _strip_toml_comment(line: str) -> str:
+    quote = ""
+    escaped = False
+    for index, ch in enumerate(line):
+        if quote:
+            if escaped:
+                escaped = False
+            elif ch == "\\" and quote == '"':
+                escaped = True
+            elif ch == quote:
+                quote = ""
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "#":
+            return line[:index]
+    return line
+
+
+def _toml_value_complete(value: str) -> bool:
+    quote = ""
+    escaped = False
+    depth = 0
+    for ch in value:
+        if quote:
+            if escaped:
+                escaped = False
+            elif ch == "\\" and quote == '"':
+                escaped = True
+            elif ch == quote:
+                quote = ""
+        elif ch in "\"'":
+            quote = ch
+        elif ch in "[{":
+            depth += 1
+        elif ch in "]}":
+            depth -= 1
+    return not quote and depth <= 0
+
+
+def _parse_toml_string_array(value: str) -> list[str]:
+    parsed = ast.literal_eval(value)
+    if not isinstance(parsed, list) or not all(isinstance(item, str) for item in parsed):
+        raise ValueError("expected an array of strings")
+    return parsed
+
+
+def _parse_pyproject_subset(text: str) -> dict[str, Any]:
+    data: dict[str, Any] = {}
+    section = ""
+    lines = text.splitlines()
+    index = 0
+    while index < len(lines):
+        line = _strip_toml_comment(lines[index]).strip()
+        index += 1
+        if not line:
+            continue
+        if line.startswith("[") and not line.startswith("[["):
+            end = line.find("]")
+            if end == -1:
+                raise ValueError(f"unterminated section header: {line}")
+            section = line[1:end].strip()
+            continue
+        if "=" not in line:
+            continue
+        key, raw_value = line.split("=", 1)
+        key = key.strip().strip("\"'")
+        while not _toml_value_complete(raw_value):
+            if index >= len(lines):
+                raise ValueError(f"unterminated value for {key}")
+            raw_value += " " + _strip_toml_comment(lines[index]).strip()
+            index += 1
+        value = raw_value.strip()
+        if section == "project" and key == "dependencies":
+            data.setdefault("project", {})["dependencies"] = _parse_toml_string_array(value)
+        elif section == "project.optional-dependencies":
+            optional = data.setdefault("project", {}).setdefault("optional-dependencies", {})
+            optional[key] = _parse_toml_string_array(value)
+    return data
+
+
 def check_zero_dependency(report: ValidationReport | None = None) -> dict[str, Any]:
     repo_root = PACKAGE_ROOT.parent
     issues: list[str] = []
@@ -269,9 +349,13 @@ def check_zero_dependency(report: ValidationReport | None = None) -> dict[str, A
     pyproject = repo_root / "pyproject.toml"
     if pyproject.is_file():
         try:
-            import tomllib
-
-            data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+            text = pyproject.read_text(encoding="utf-8")
+            try:
+                import tomllib
+            except ModuleNotFoundError:
+                data = _parse_pyproject_subset(text)
+            else:
+                data = tomllib.loads(text)
         except Exception as exc:  # pragma: no cover - malformed project file
             issues.append(f"pyproject.toml unreadable: {exc}")
         else:
