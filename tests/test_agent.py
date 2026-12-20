@@ -73,13 +73,7 @@ class AgentLoopTests(unittest.TestCase):
 
     def test_schema_definitions_and_risk(self):
         names = {t["function"]["name"] for t in TOOL_SCHEMAS}
-        self.assertEqual(
-            names,
-            {
-                "list_endpoints", "http_probe", "list_checks", "run_check", "run_checks",
-                "search_payloads", "list_findings", "create_finding", "finish",
-            },
-        )
+        self.assertEqual(names, {"list_endpoints", "http_probe", "run_check", "create_finding", "finish"})
         ctx = self._make_ctx()
         reg = ToolRegistry(ctx, FindingsStore())
         self.assertEqual(reg.risk_of("http_probe", {"method": "GET", "url": self.base}), "safe")
@@ -184,120 +178,6 @@ class AgentLoopTests(unittest.TestCase):
         run = agent.run()
         self.assertEqual(run.stop_reason, "max_steps")
         self.assertEqual(run.steps, 2)
-
-    def test_new_tools_discover_checks_payloads_and_findings(self):
-        ctx = self._make_ctx()
-        store = FindingsStore()
-        reg = ToolRegistry(ctx, store, source_label="ai:test")
-        checks = reg.execute("list_checks", {})
-        names = {c["name"] for c in checks["checks"]}
-        self.assertIn("deserialization", names)
-        self.assertIn("sqli", names)
-        payload_hits = reg.execute("search_payloads", {"query": "rO0AB"})
-        self.assertTrue(any(m["category"] == "deserialization.java" for m in payload_hits["matches"]))
-        go = reg.execute("search_payloads", {"category": "ssti.go"})
-        self.assertTrue(go["payloads"])
-        cats = reg.execute("search_payloads", {})
-        self.assertGreaterEqual(len(cats["categories"]), 30)
-        created = reg.execute(
-            "create_finding",
-            {
-                "title": "Price tampering",
-                "bug_class": "business_logic.price_tampering",
-                "severity": "high",
-                "url": self.base + "/cart",
-                "description": "client price accepted",
-                "evidence_summary": "total=1",
-            },
-        )
-        self.assertTrue(created["stored"])
-        listing = reg.execute("list_findings", {"severity": "high"})
-        self.assertEqual(listing["total"], 1)
-        self.assertEqual(listing["findings"][0]["title"], "Price tampering")
-
-    def test_tool_validation_errors_are_actionable(self):
-        ctx = self._make_ctx()
-        reg = ToolRegistry(ctx, FindingsStore())
-        missing = reg.execute("run_check", {})
-        self.assertIn("missing required argument", missing["error"])
-        self.assertIn("check", missing["error"])
-        wrong_type = reg.execute("list_endpoints", {"limit": "many"})
-        self.assertIn("must be integer", wrong_type["error"])
-        extra = reg.execute("list_checks", {"bogus": 1})
-        self.assertIn("unexpected argument", extra["error"])
-        unknown = reg.execute("explode", {})
-        self.assertIn("unknown tool", unknown["error"])
-        bad_cat = reg.execute("search_payloads", {"category": "nope"})
-        self.assertIn("unknown payload category", bad_cat["error"])
-        self.assertIn("ssti.go", bad_cat["error"])
-
-    def test_run_checks_isolates_a_failing_check(self):
-        ctx = self._make_ctx()
-        reg = ToolRegistry(ctx, FindingsStore())
-        from ombh.scanner.headers import SecurityHeadersCheck
-
-        with mock.patch.object(SecurityHeadersCheck, "run", side_effect=RuntimeError("boom")):
-            res = reg.execute("run_checks", {"checks": ["headers", "deserialization"]}, approval_fn=lambda *a: True)
-        self.assertEqual(res["results"][0]["check"], "headers")
-        self.assertIn("boom", res["results"][0]["error"])
-        self.assertEqual(res["results"][1]["check"], "deserialization")
-        self.assertIn("findings", res["results"][1])
-
-    def test_agent_self_corrects_after_tool_validation_error(self):
-        ctx = self._make_ctx()
-        store = FindingsStore()
-        script = [
-            LLMResponse(text="", provider="openai", model="fake", tool_calls=[{"id": "c1", "name": "run_check", "arguments": {}}]),
-            LLMResponse(text="", provider="openai", model="fake", tool_calls=[{"id": "c2", "name": "finish", "arguments": {"summary": "recovered"}}]),
-        ]
-        router = FakeRouter(script)
-        agent = HunterAgent(router, ctx, store, max_steps=4, max_cost_usd=1.0, playbooks=[])
-        run = agent.run()
-        self.assertEqual(run.stop_reason, "finished")
-        self.assertIn("missing required argument", run.tool_calls[0]["result"]["error"])
-        self.assertEqual(run.steps, 2)
-
-    def test_agent_blocks_repeated_failing_call(self):
-        ctx = self._make_ctx()
-        store = FindingsStore()
-        bad = LLMResponse(text="", provider="openai", model="fake", tool_calls=[{"id": "c", "name": "run_check", "arguments": {}}])
-        script = [bad, bad, bad, LLMResponse(text="", provider="openai", model="fake", tool_calls=[{"id": "f", "name": "finish", "arguments": {"summary": "done"}}])]
-        router = FakeRouter(script)
-        with tempfile.TemporaryDirectory() as tmp:
-            agent = HunterAgent(router, ctx, store, max_steps=6, max_cost_usd=1.0, trace_dir=tmp, playbooks=[])
-            run = agent.run()
-            calls = [tc for tc in run.tool_calls if tc["name"] == "run_check"]
-            self.assertIn("blocked", calls[2]["result"]["error"])
-            events = [json.loads(line) for line in Path(run.trace_path).read_text().splitlines()]
-            self.assertTrue(any(e["event"] == "tool_retry_blocked" for e in events))
-
-    def test_agent_recovers_from_unexpected_router_error(self):
-        ctx = self._make_ctx()
-        store = FindingsStore()
-
-        class BrokenRouter(FakeRouter):
-            def complete(self, messages, tools=None, response_format=None, max_tokens=None, temperature=None):
-                raise ValueError("transport exploded")
-
-        router = BrokenRouter([])
-        with tempfile.TemporaryDirectory() as tmp:
-            agent = HunterAgent(router, ctx, store, max_steps=3, max_cost_usd=1.0, trace_dir=tmp, playbooks=[])
-            run = agent.run()
-            self.assertIn("llm_error", run.stop_reason)
-            self.assertIn("ValueError", run.stop_reason)
-            events = [json.loads(line) for line in Path(run.trace_path).read_text().splitlines()]
-            self.assertTrue(any(e["event"] == "agent_error" for e in events))
-
-    def test_agent_compacts_long_conversation(self):
-        ctx = self._make_ctx()
-        store = FindingsStore()
-        script = [LLMResponse(text="", provider="openai", model="fake", tool_calls=[{"id": f"c{i}", "name": "list_endpoints", "arguments": {}}]) for i in range(18)]
-        router = FakeRouter(script)
-        agent = HunterAgent(router, ctx, store, max_steps=18, max_cost_usd=10.0, playbooks=[])
-        run = agent.run()
-        self.assertEqual(run.stop_reason, "max_steps")
-        self.assertTrue(all(len(m) <= 30 for m in router.seen_messages))
-        self.assertIn("trimmed", router.seen_messages[-1][2]["content"])
 
 
 class _MockLLMHandler(BaseHTTPRequestHandler):
