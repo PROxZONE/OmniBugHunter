@@ -4,6 +4,8 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from ombh.lab.app import make_server
@@ -94,6 +96,42 @@ class CliTests(unittest.TestCase):
             r = subprocess.run([sys.executable, "-m", "ombh", "hunt", "--scope", str(scope), "--out", str(Path(tmp) / "f.json")], cwd=ROOT, capture_output=True, text=True, timeout=60, env=env)
             self.assertEqual(r.returncode, 2)
             self.assertIn("no LLM provider configured", r.stderr)
+
+    def test_lab_route_dispatch_handles_known_and_unknown_routes(self):
+        server = make_server("127.0.0.1", 0)
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with self.assertRaises(urllib.error.HTTPError) as unknown_get:
+                urllib.request.urlopen(base + "/not-a-route", timeout=5)
+            self.assertEqual(unknown_get.exception.code, 404)
+
+            unknown_post = urllib.request.Request(
+                base + "/not-a-route",
+                data=b"{}",
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as missing_post:
+                urllib.request.urlopen(unknown_post, timeout=5)
+            self.assertEqual(missing_post.exception.code, 404)
+
+            quote = urllib.request.Request(
+                base + "/api/quote",
+                data=json.dumps({"product_id": 1, "quantity": 2, "price": 0.01}).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(quote, timeout=5) as resp:
+                body = json.loads(resp.read())
+                self.assertEqual(resp.status, 200)
+            self.assertTrue(body["ok"])
+            self.assertEqual(body["quantity"], 2)
+            self.assertGreater(body["unit_price"], 0.01)
+            self.assertEqual(body["total"], round(body["unit_price"] * 2, 2))
+        finally:
+            server.shutdown()
+            server.server_close()
 
     def test_unauthorized_scope_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

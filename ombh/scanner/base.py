@@ -53,9 +53,9 @@ class Check(ABC):
     risk: str = "safe"  # "safe" = passive GET/HEAD, "active" = intrusive probes
     description: str = ""
 
-    @abstractmethod
     def run(self, ctx: ScanContext) -> list[Finding]:
-        raise NotImplementedError
+        """Execute the check against the scan context and return findings."""
+        return []
 
 
 _REGISTRY: dict[str, type[Check]] = {}

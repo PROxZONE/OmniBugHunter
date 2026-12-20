@@ -100,89 +100,129 @@ class LabHandler(BaseHTTPRequestHandler):
 
     # --- dispatch ----------------------------------------------------------
 
+    GET_ROUTES = {
+        "/": ("_get_home", False),
+        "/dashboard": ("_get_dashboard", False),
+        "/search": ("_get_search", True),
+        "/redirect": ("_get_redirect", True),
+        "/.env": ("_get_env", False),
+        "/openapi.json": ("_get_openapi", False),
+        "/api/products": ("_get_products", False),
+        "/api/profile": ("_get_profile", False),
+        "/api/admin": ("_get_admin", False),
+        "/api/fetch": ("_get_fetch", True),
+        "/api/template": ("_get_template", True),
+        "/api/ping": ("_get_ping", True),
+        "/api/jwt/me": ("_jwt_me", False),
+    }
+    GET_PREFIX_ROUTES = [
+        ("/api/products/", "_get_product"),
+        ("/api/orders/", "_order"),
+    ]
+    POST_ROUTES = {
+        "/api/cart": ("_cart", True),
+        "/api/checkout": ("_checkout", False),
+        "/api/quote": ("_quote", True),
+        "/api/login": ("_login", True),
+        "/api/redeem": ("_redeem", True),
+        "/api/coupon": ("_coupon", True),
+        "/api/graphql": ("_graphql", True),
+    }
+    PATCH_ROUTES = {"/api/profile": ("_profile_patch", True)}
+
+    def _dispatch(self, table: dict, arg=None) -> bool:
+        entry = table.get(self._path)
+        if entry is None:
+            return False
+        handler, needs_arg = entry
+        fn = getattr(self, handler)
+        if needs_arg:
+            fn(arg)
+        else:
+            fn()
+        return True
+
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
-        path = parsed.path
+        self._path = parsed.path
         qs = parse_qs(parsed.query)
-        q = (qs.get("q") or [""])[0]
-
-        if path == "/":
-            self._send(200, HOME_HTML, "text/html")
-        elif path == "/dashboard":
-            origin = self.headers.get("Origin")
-            extra = {}
-            if origin:
-                extra = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true"}
-            self._send(200, "<html><body><h1>Dashboard</h1></body></html>", "text/html", extra)
-        elif path == "/search":
-            self._search(q)
-        elif path == "/redirect":
-            target = (qs.get("next") or ["/"])[0]
-            self._send(302, b"", "text/plain", {"Location": target})
-        elif path == "/.env":
-            self._send(200, "APP_KEY=lab-demo-not-real\nDB_PASSWORD=lab-demo-password-do-not-use\n", "text/plain")
-        elif path == "/openapi.json":
-            self._send(200, json.dumps(OPENAPI_SPEC), "application/json")
-        elif path == "/api/products":
-            self._json(200, {"products": list(PRODUCTS.values())})
-        elif path.startswith("/api/products/"):
-            try:
-                pid = int(path.rsplit("/", 1)[1])
-            except ValueError:
-                return self._json(400, {"error": "bad id"})
-            product = PRODUCTS.get(pid)
-            return self._json(200, product) if product else self._json(404, {"error": "not found"})
-        elif path.startswith("/api/orders/"):
-            self._order(path)
-        elif path == "/api/profile":
-            user = self._session_user()
-            if not user:
-                return self._json(401, {"error": "auth required"})
-            return self._json(200, self.state.users[user])
-        elif path == "/api/admin":
-            user = self._session_user()
-            if not user:
-                return self._json(401, {"error": "auth required"})
-            if not self.state.users[user].get("is_admin"):
-                return self._json(403, {"error": "admin only"})
-            return self._json(200, {"admin": True, "users": list(self.state.users)})
-        elif path == "/api/fetch":
-            self._fetch((qs.get("url") or [""])[0])
-        elif path == "/api/template":
-            name = (qs.get("name") or [""])[0]
-            self._send(200, f"<html><body><h1>Hello {render_lab_template(name)}</h1></body></html>", "text/html")
-        elif path == "/api/ping":
-            self._ping((qs.get("host") or [""])[0])
-        elif path == "/api/jwt/me":
-            self._jwt_me()
-        else:
-            self._json(404, {"error": "not found"})
+        if self._dispatch(self.GET_ROUTES, qs):
+            return
+        for prefix, handler in self.GET_PREFIX_ROUTES:
+            if self._path.startswith(prefix):
+                getattr(self, handler)(self._path)
+                return
+        self._json(404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
-        parsed = urlparse(self.path)
-        path = parsed.path
-        body = self._json_body()
-        if path == "/api/cart":
-            return self._cart(body)
-        if path == "/api/checkout":
-            return self._checkout()
-        if path == "/api/quote":
-            return self._quote(body)
-        if path == "/api/login":
-            return self._login(body)
-        if path == "/api/redeem":
-            return self._redeem(body)
-        if path == "/api/coupon":
-            return self._coupon(body)
-        if path == "/api/graphql":
-            return self._graphql(body)
-        return self._json(404, {"error": "not found"})
+        self._path = urlparse(self.path).path
+        if not self._dispatch(self.POST_ROUTES, self._json_body()):
+            self._json(404, {"error": "not found"})
 
     def do_PATCH(self) -> None:  # noqa: N802
-        parsed = urlparse(self.path)
-        if parsed.path == "/api/profile":
-            return self._profile_patch(self._json_body())
-        return self._json(404, {"error": "not found"})
+        self._path = urlparse(self.path).path
+        if not self._dispatch(self.PATCH_ROUTES, self._json_body()):
+            self._json(404, {"error": "not found"})
+
+    # --- GET route handlers -------------------------------------------------
+
+    def _get_home(self) -> None:
+        self._send(200, HOME_HTML, "text/html")
+
+    def _get_dashboard(self) -> None:
+        origin = self.headers.get("Origin")
+        extra = {}
+        if origin:
+            extra = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true"}
+        self._send(200, "<html><body><h1>Dashboard</h1></body></html>", "text/html", extra)
+
+    def _get_search(self, qs: dict) -> None:
+        self._search((qs.get("q") or [""])[0])
+
+    def _get_redirect(self, qs: dict) -> None:
+        target = (qs.get("next") or ["/"])[0]
+        self._send(302, b"", "text/plain", {"Location": target})
+
+    def _get_env(self) -> None:
+        self._send(200, "APP_KEY=lab-demo-not-real\nDB_PASSWORD=lab-demo-password-do-not-use\n", "text/plain")
+
+    def _get_openapi(self) -> None:
+        self._send(200, json.dumps(OPENAPI_SPEC), "application/json")
+
+    def _get_products(self) -> None:
+        self._json(200, {"products": list(PRODUCTS.values())})
+
+    def _get_product(self, path: str) -> None:
+        try:
+            pid = int(path.rsplit("/", 1)[1])
+        except ValueError:
+            return self._json(400, {"error": "bad id"})
+        product = PRODUCTS.get(pid)
+        self._json(200, product) if product else self._json(404, {"error": "not found"})
+
+    def _get_profile(self) -> None:
+        user = self._session_user()
+        if not user:
+            return self._json(401, {"error": "auth required"})
+        self._json(200, self.state.users[user])
+
+    def _get_admin(self) -> None:
+        user = self._session_user()
+        if not user:
+            return self._json(401, {"error": "auth required"})
+        if not self.state.users[user].get("is_admin"):
+            return self._json(403, {"error": "admin only"})
+        self._json(200, {"admin": True, "users": list(self.state.users)})
+
+    def _get_fetch(self, qs: dict) -> None:
+        self._fetch((qs.get("url") or [""])[0])
+
+    def _get_template(self, qs: dict) -> None:
+        name = (qs.get("name") or [""])[0]
+        self._send(200, f"<html><body><h1>Hello {render_lab_template(name)}</h1></body></html>", "text/html")
+
+    def _get_ping(self, qs: dict) -> None:
+        self._ping((qs.get("host") or [""])[0])
 
     # --- handlers ----------------------------------------------------------
 

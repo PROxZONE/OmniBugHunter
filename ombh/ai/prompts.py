@@ -56,14 +56,15 @@ def load_prompt(name: str, directory: str | Path | None = None) -> PromptTemplat
     text = path.read_text()
     meta: dict[str, str] = {}
     body = text
-    if text.startswith("---"):
-        parts = text.split("---", 2)
-        if len(parts) == 3:
-            for line in parts[1].strip().splitlines():
+    lines = text.splitlines()
+    if lines and lines[0].strip() == "---":
+        end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+        if end is not None:
+            for line in lines[1:end]:
                 if ":" in line:
                     k, v = line.split(":", 1)
                     meta[k.strip()] = v.strip()
-            body = parts[2].strip()
+            body = "\n".join(lines[end + 1 :]).strip()
     return PromptTemplate(
         name=meta.get("name", name),
         version=meta.get("version", "0"),

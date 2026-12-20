@@ -250,5 +250,30 @@ class AgentHttpIntegrationTests(unittest.TestCase):
             lab.server_close()
 
 
+class PromptLoaderTests(unittest.TestCase):
+    def test_load_prompt_reads_front_matter_and_renders_variables(self):
+        from ombh.ai.prompts import load_prompt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "demo.md").write_text(
+                "---\nname: demo\ntask: review\nversion: 7\n---\nHello {{ user }}!\n"
+            )
+            prompt = load_prompt("demo", tmp)
+            self.assertEqual(prompt.name, "demo")
+            self.assertEqual(prompt.task, "review")
+            self.assertEqual(prompt.version, "7")
+            self.assertEqual(prompt.render(user="alice"), "Hello alice!")
+            with self.assertRaises(KeyError) as missing:
+                prompt.render()
+            self.assertIn("user", str(missing.exception))
+
+    def test_load_prompt_rejects_missing_file(self):
+        from ombh.ai.prompts import load_prompt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(FileNotFoundError):
+                load_prompt("missing", tmp)
+
+
 if __name__ == "__main__":
     unittest.main()
