@@ -10,9 +10,7 @@
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![Security policy](https://img.shields.io/badge/security-policy-blue.svg)](SECURITY.md)
 
-![OmniBugHunter banner](assets/ombh-banner.jpg)
-
-![OmniBugHunter language and framework coverage](assets/ombh-frameworks.jpg)
+![OmniBugHunter banner](assets/ombh-banner.png)
 
 **A model-agnostic autonomous bug-hunting engine for authorized security testing.** Works with any LLM (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral, Together, xAI, Fireworks, local Ollama, or anything through LiteLLM), ships a real deterministic scanner with 33 checks, a scope-guarded HTTP engine, an AI tool-calling agent, structured AI triage, reports in Markdown / JSON / SARIF / HackerOne format, a golden eval set, and a curated security resource catalog from Awesome-Hacking.
 
@@ -376,8 +374,7 @@ scripts/
   ombh.sh / ombh.ps1 / ombh.cmd   cross-shell launchers
   install.sh / install.ps1        one-command setup
 assets/
-  ombh-banner.jpg        README banner
-  ombh-frameworks.jpg    language and framework coverage illustration
+  ombh-banner.png        README banner
 docs/
   CHECKS.md              check coverage matrix
   RESOURCES.md           Awesome-Hacking resource catalog and area map
