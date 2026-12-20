@@ -10,6 +10,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - `ombh payloads` CLI command to list categories, print a payload set, search payloads and emit JSON.
 - New checks: `ldap` (error-based LDAP injection, CWE-90) and `hpp` (HTTP parameter pollution, CWE-235), plus lab routes and golden eval cases for both.
 - Repository-wide payload upgrades: SQLi error/auth-bypass, SSTI, CMDi, path traversal, NoSQL, CRLF, JWT weak secrets and CORS origin probes now draw from the payload library.
+- Language-specific payload categories: `ssti.python`, `ssti.php`, `ssti.ruby`, `ssti.asp`, `ssti.java`, `ssti.js`, `xslt`, `php.type_juggling`, `deserialization.php`, `deserialization.python`, `deserialization.ruby`.
+- New checks: `stack_traces` (verbose errors for Python, PHP, Ruby, ASP.NET, Classic ASP, Java, Node.js), `xslt` (XSLT injection) and `deserialization` (serialized objects in cookies/responses), with lab routes, unit tests and golden eval cases.
+- Exposed-file checks for language artifacts (`web.config`, `Trace.axd`, `elmah.axd`, `global.asax`, Classic ASP backups, `composer.json`, `Gemfile`, `requirements.txt`) and `X-Powered-By`/`X-AspNet-Version`/`X-AspNetMvc-Version`/`X-Runtime` tech banner detection.
 
 ### Fixed
 

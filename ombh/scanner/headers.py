@@ -25,6 +25,15 @@ EXPOSED_PATHS = [
     ("/server-status", "Server status page exposed", "medium", "CWE-200", "server"),
     ("/actuator/env", "Spring Boot actuator env endpoint exposed", "critical", "CWE-200", "propert"),
     ("/phpinfo.php", "phpinfo() exposed", "medium", "CWE-200", "php version"),
+    ("/web.config", "ASP.NET web.config exposed", "high", "CWE-538", "<configuration"),
+    ("/Trace.axd", "ASP.NET trace handler exposed", "medium", "CWE-200", "requests to this application"),
+    ("/elmah.axd", "ELMAH error log exposed", "high", "CWE-200", "error log for"),
+    ("/global.asax", "ASP.NET global.asax source exposed", "medium", "CWE-538", "<%@ application"),
+    ("/default.asp.bak", "Classic ASP backup source exposed", "high", "CWE-538", "<%"),
+    ("/index.asp~", "Classic ASP editor backup exposed", "high", "CWE-538", "<%"),
+    ("/composer.json", "PHP composer manifest exposed", "low", "CWE-538", '"require"'),
+    ("/Gemfile", "Ruby Bundler manifest exposed", "low", "CWE-538", "source "),
+    ("/requirements.txt", "Python requirements file exposed", "low", "CWE-538", "=="),
 ]
 
 
@@ -70,6 +79,28 @@ class SecurityHeadersCheck(Check):
                     evidence=[resp.evidence()],
                 )
             )
+        for tech_header, label in (
+            ("x-powered-by", "X-Powered-By"),
+            ("x-aspnet-version", "X-AspNet-Version"),
+            ("x-aspnetmvc-version", "X-AspNetMvc-Version"),
+            ("x-runtime", "X-Runtime"),
+        ):
+            value = resp.header(tech_header)
+            if value:
+                findings.append(
+                    Finding(
+                        title=f"{label} header discloses technology",
+                        bug_class="misconfig.tech_banner",
+                        severity="info",
+                        url=resp.url,
+                        parameter=label,
+                        confidence="confirmed",
+                        description=f"Response header {label}: {value}",
+                        remediation=f"Disable the {label} header in production.",
+                        cwe="CWE-200",
+                        evidence=[resp.evidence()],
+                    )
+                )
         return findings
 
     @staticmethod

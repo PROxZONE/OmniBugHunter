@@ -1,6 +1,6 @@
 # Check coverage
 
-OmniBugHunter runs 26 deterministic checks. Each check has a stable name (used with `--checks`), a bug class, a CWE and offline unit tests.
+OmniBugHunter runs 29 deterministic checks. Each check has a stable name (used with `--checks`), a bug class, a CWE and offline unit tests.
 
 ## Built-in checks
 
@@ -32,10 +32,13 @@ OmniBugHunter runs 26 deterministic checks. Each check has a stable name (used w
 | `xxe` | `injection.xxe` | active | CWE-611 | XML external entity file disclosure and OOB canary on recipe endpoints |
 | `ldap` | `injection.ldap` | active | CWE-90 | Error-based LDAP injection in query/form parameters |
 | `hpp` | `injection.http_parameter_pollution` | active | CWE-235 | HTTP parameter pollution: duplicate parameters change the server-side value |
+| `xslt` | `injection.xslt` | active | CWE-91 | XSLT stylesheet injection: arithmetic evaluation or processor error |
+| `stack_traces` | `exposure.stack_trace` | active | CWE-209 | Verbose stack traces for Python, PHP, Ruby, ASP.NET, Classic ASP, Java and Node.js |
+| `deserialization` | `deserialization.untrusted` | safe | CWE-502 | PHP serialize(), Python pickle, Ruby Marshal/YAML markers in cookies/responses |
 
 ## Payload library
 
-The built-in payload sets are curated from [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings) (MIT) and cover SQLi (error, time, auth bypass), XSS, SSTI, command injection, path traversal/LFI, LDAP, NoSQL, CRLF, open redirect, SSRF, JWT weak secrets and CORS origin probes. `ombh payloads` lists categories and counts, `--search` queries payloads, and `--category` prints a set.
+The built-in payload sets are curated from [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings) (MIT) and cover SQLi (error, time, auth bypass), XSS, SSTI (Python, PHP, Ruby, ASP.NET, Java, JS), command injection, path traversal/LFI, LDAP, NoSQL, CRLF, open redirect, SSRF, JWT weak secrets, CORS origin probes, XSLT injection, PHP type juggling and PHP/Python/Ruby deserialization markers. `ombh payloads` lists categories and counts, `--search` queries payloads, and `--category` prints a set.
 
 To extend probes with the full wordlists, clone the corpus next to the repo (or set `OMBH_PAYLOADS_DIR` / pass `--source`):
 
@@ -48,7 +51,8 @@ python3 -m ombh payloads --category sqli.error --limit 20
 
 | Checklist category | Covered by |
 |---|---|
-| Injection (SQLi, NoSQLi, XSS, SSTI, CMDi, CRLF, XXE, LFI/path traversal, LDAP, HPP) | `sqli`, `nosqli`, `xss`, `ssti`, `cmdi`, `crlf_injection`, `xxe`, `path_traversal`, `ldap`, `hpp` |
+| Injection (SQLi, NoSQLi, XSS, SSTI, CMDi, CRLF, XXE, LFI/path traversal, LDAP, HPP, XSLT) | `sqli`, `nosqli`, `xss`, `ssti`, `cmdi`, `crlf_injection`, `xxe`, `path_traversal`, `ldap`, `hpp`, `xslt` |
+| Language-specific exposure (Python, PHP, Ruby, ASP.NET, Classic ASP, Java, Node.js) | `stack_traces`, `deserialization`, `exposed_files` |
 | Authentication and session (enumeration, rate limit, session fixation, JWT) | `auth`, `jwt`, `cookies` |
 | Access control (IDOR/BOLA, forced browsing, mass assignment) | `idor`, `exposed_files`, `business_logic` |
 | Business logic (price, quantity, currency, pollution, race conditions) | `business_logic` |

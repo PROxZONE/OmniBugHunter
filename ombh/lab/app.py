@@ -116,6 +116,9 @@ class LabHandler(BaseHTTPRequestHandler):
         "/api/ping": ("_get_ping", True),
         "/api/ldap-auth": ("_get_ldap_auth", True),
         "/api/echo": ("_get_echo", True),
+        "/api/xslt": ("_get_xslt", True),
+        "/api/asp-error": ("_get_asp_error", True),
+        "/api/legacy-session": ("_get_legacy_session", True),
         "/api/jwt/me": ("_jwt_me", False),
     }
     GET_PREFIX_ROUTES = [
@@ -240,6 +243,37 @@ class LabHandler(BaseHTTPRequestHandler):
         parsed = parse_qs(urlparse(self.path).query, keep_blank_values=True)
         value = (parsed.get("q") or [""])[-1]
         self._send(200, f"<html><body>Echo: {html.escape(value)}</body></html>", "text/html")
+
+    def _get_xslt(self, qs: dict) -> None:
+        # VULNERABLE: user-supplied XSLT stylesheet parsed without restriction
+        style = (qs.get("style") or [""])[0]
+        if "<xsl:" in style:
+            self._send(500, "XSLTProcessor::importStylesheet(): XSLT stylesheet parse error", "text/plain")
+            return
+        self._send(200, "compiled", "text/plain")
+
+    def _get_asp_error(self, qs: dict) -> None:
+        # VULNERABLE: unhandled exception returns ASP.NET stack trace
+        item = (qs.get("item") or [""])[0]
+        if any(ch in item for ch in "'\"{}]"):
+            body = (
+                "<html><body><h1>Server Error in '/' Application.</h1>"
+                "<p>System.NullReferenceException: Object reference not set to an instance of an object.</p>"
+                "<p>at Shop.Pages.Default.Page_Load(Object sender, EventArgs e) in C:\\app\\Default.aspx.cs:line 42</p>"
+                "</body></html>"
+            )
+            self._send(500, body, "text/html")
+            return
+        self._json(200, {"item": item})
+
+    def _get_legacy_session(self, qs: dict) -> None:
+        # VULNERABLE: PHP serialized object stored client-side in a cookie
+        self._send(
+            200,
+            "<html><body>Legacy session</body></html>",
+            "text/html",
+            {"Set-Cookie": 'profile=O:8:"stdClass":0:{}; Path=/'},
+        )
 
     # --- handlers ----------------------------------------------------------
 
@@ -441,6 +475,9 @@ HOME_HTML = """<html><body>
 <li><a href="/api/ping?host=127.0.0.1">Ping</a></li>
 <li><a href="/api/ldap-auth?user=alice">Account lookup</a></li>
 <li><a href="/api/echo?q=hello">Echo</a></li>
+<li><a href="/api/xslt?style=identity">XSLT preview</a></li>
+<li><a href="/api/asp-error?item=SKU-1">Legacy item</a></li>
+<li><a href="/api/legacy-session">Legacy session</a></li>
 </ul></body></html>"""
 
 OPENAPI_SPEC = {
