@@ -29,10 +29,23 @@
     { "id": "graphql-introspection", "check": "graphql", "bug_class": "api.graphql_introspection", "url_path": "/api/graphql", "min_severity": "low" },
     { "id": "openapi-business", "check": "openapi", "bug_class": "api.openapi_business_endpoints", "url_path": "/openapi.json", "min_severity": "low" },
     { "id": "openapi-exposed", "check": "exposed_files", "bug_class": "exposure.api_docs", "url_path": "/openapi.json", "min_severity": "info" },
-    { "id": "server-banner", "check": "headers", "bug_class": "misconfig.server_banner", "url_path": "/", "min_severity": "info", "exact_path": true }
+    { "id": "server-banner", "check": "headers", "bug_class": "misconfig.server_banner", "url_path": "/", "min_severity": "info", "exact_path": true },
+    { "id": "crlf-redirect", "check": "crlf_injection", "bug_class": "injection.crlf", "url_path": "/redirect", "param": "next", "min_severity": "high" },
+    { "id": "ldap-auth", "check": "ldap", "bug_class": "injection.ldap", "url_path": "/api/ldap-auth", "param": "user", "min_severity": "high" },
+    { "id": "hpp-echo", "check": "hpp", "bug_class": "injection.http_parameter_pollution", "url_path": "/api/echo", "param": "q", "min_severity": "low" },
+    { "id": "xslt-stylesheet", "check": "xslt", "bug_class": "injection.xslt", "url_path": "/api/xslt", "param": "style", "min_severity": "high" },
+    { "id": "aspnet-stack-trace", "check": "stack_traces", "bug_class": "exposure.stack_trace", "url_path": "/api/asp-error", "param": "item", "min_severity": "medium" },
+    { "id": "legacy-deserialization", "check": "deserialization", "bug_class": "deserialization.untrusted", "url_path": "/api/legacy-session", "min_severity": "high" },
+    { "id": "go-pprof", "check": "framework_debug", "bug_class": "exposure.framework_debug", "url_path": "/debug/pprof/", "min_severity": "high" },
+    { "id": "rails-routes", "check": "framework_debug", "bug_class": "exposure.framework_debug", "url_path": "/rails/info/routes", "min_severity": "medium" },
+    { "id": "php-backup-source", "check": "source_disclosure", "bug_class": "exposure.source_disclosure", "url_path": "/legacy/checkout.php~", "min_severity": "high" },
+    { "id": "asp-ads-source", "check": "source_disclosure", "bug_class": "exposure.source_disclosure", "url_path": "/legacy/orders.asp::$DATA", "min_severity": "high" },
+    { "id": "aspnet-viewstate", "check": "viewstate", "bug_class": "misconfig.viewstate_mac", "url_path": "/legacy/cart.aspx", "param": "__VIEWSTATE", "min_severity": "high" },
+    { "id": "php-type-juggling", "check": "type_juggling", "bug_class": "auth.type_juggling", "url_path": "/api/php-login", "param": "password", "min_severity": "critical" }
   ],
   "controls": [
     { "id": "safe-quote-price", "description": "POST /api/quote recomputes price server-side and must not produce price or quantity tampering findings", "no_bug_class_prefix": "business_logic.", "url_path": "/api/quote" },
-    { "id": "admin-forbidden", "description": "bob receives 403 from /api/admin and must not produce an access-control finding on that URL", "no_bug_class_prefix": "access_control.", "url_path": "/api/admin" }
+    { "id": "admin-forbidden", "description": "bob receives 403 from /api/admin and must not produce an access-control finding on that URL", "no_bug_class_prefix": "access_control.", "url_path": "/api/admin" },
+    { "id": "viewstate-mac-enabled", "description": "POST /legacy/secure.aspx validates the ViewState MAC and must not produce a viewstate finding", "no_bug_class_prefix": "misconfig.viewstate", "url_path": "/legacy/secure.aspx" }
   ]
 }
