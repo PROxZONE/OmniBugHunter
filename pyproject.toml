@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omnibughunter"
+version = "1.0.0"
+description = "Model-agnostic autonomous bug-hunting engine: deterministic scanners, scope guard, AI triage and evals"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "elementalsouls" }]
+keywords = ["bug-bounty", "security", "llm", "pentest", "appsec"]
+dependencies = []
+
+[project.optional-dependencies]
+llm = ["litellm>=1.40"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+ombh = "ombh.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ombh*"]
+
+[tool.setuptools.package-data]
+ombh = ["../prompts/*.md"]

@@ -1,0 +1,274 @@
+"""Report writers: Markdown, JSON, SARIF 2.1.0 and HackerOne-style submissions."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from ..models import SEVERITY_ORDER, Finding, redact_headers, redact_text
+
+SEVERITY_EMOJI = {"critical": "CRITICAL", "high": "HIGH", "medium": "MEDIUM", "low": "LOW", "info": "INFO"}
+SARIF_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
+
+
+def severity_counts(findings: list[Finding]) -> dict[str, int]:
+    counts = {s: 0 for s in reversed(SEVERITY_ORDER)}
+    for f in findings:
+        counts[f.severity] = counts.get(f.severity, 0) + 1
+    return counts
+
+
+def render_markdown(
+    findings: list[Finding],
+    engagement: str = "engagement",
+    stats: dict[str, Any] | None = None,
+    scope_note: str = "",
+    target: str = "",
+) -> str:
+    counts = severity_counts(findings)
+    lines: list[str] = []
+    lines.append(f"# Bug Bounty Report — {engagement}")
+    lines.append("")
+    lines.append(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
+    if target:
+        lines.append(f"Target: `{target}`")
+    if scope_note:
+        lines.append(f"Authorization: {scope_note}")
+    lines.append("")
+    lines.append("## Summary")
+    lines.append("")
+    lines.append("| Severity | Count |")
+    lines.append("|---|---|")
+    for sev in reversed(SEVERITY_ORDER):
+        lines.append(f"| {SEVERITY_EMOJI[sev]} | {counts[sev]} |")
+    lines.append(f"| **Total** | **{len(findings)}** |")
+    lines.append("")
+    if stats:
+        lines.append(
+            f"Requests sent: {stats.get('requests_made', 0)} · Pages crawled: {stats.get('pages_crawled', 0)} · "
+            f"Endpoints: {stats.get('endpoints_found', 0)} · Duration: {stats.get('elapsed_ms', 0) / 1000:.1f}s"
+        )
+        lines.append("")
+    lines.append("## Findings Overview")
+    lines.append("")
+    lines.append("| # | Severity | Bug class | Title | Endpoint | CVSS |")
+    lines.append("|---|---|---|---|---|---|")
+    for i, f in enumerate(findings, 1):
+        lines.append(
+            f"| {i} | {SEVERITY_EMOJI[f.severity]} | `{f.bug_class}` | {_md(f.title)} | `{f.method} {_md(f.url)}` | {f.cvss_score or '-'} |"
+        )
+    lines.append("")
+    lines.append("---")
+    lines.append("")
+    for i, f in enumerate(findings, 1):
+        lines.append(f"## {i}. {f.title}")
+        lines.append("")
+        lines.append(f"- **Severity:** {SEVERITY_EMOJI[f.severity]} (CVSS {f.cvss_score or 'n/a'} {f.cvss_vector})".rstrip())
+        lines.append(f"- **Bug class:** `{f.bug_class}` ({f.cwe or 'CWE n/a'})")
+        lines.append(f"- **Endpoint:** `{f.method} {f.url}`")
+        if f.parameter:
+            lines.append(f"- **Parameter:** `{f.parameter}`")
+        lines.append(f"- **Confidence:** {f.confidence} · **Source:** {f.source} · **Status:** {f.status}")
+        lines.append("")
+        if f.description:
+            lines.append("### Description")
+            lines.append("")
+            lines.append(f.description)
+            lines.append("")
+        if f.impact:
+            lines.append("### Impact")
+            lines.append("")
+            lines.append(f.impact)
+            lines.append("")
+        if f.evidence:
+            lines.append("### Evidence")
+            lines.append("")
+            for idx, ev in enumerate(f.evidence, 1):
+                req = ev.get("request") or {}
+                res = ev.get("response") or {}
+                note = ev.get("notes") or ""
+                lines.append(f"**Request {idx}** {('- ' + note) if note else ''}")
+                lines.append("")
+                lines.append("```http")
+                lines.append(f"{req.get('method', f.method)} {redact_text(str(req.get('url', f.url)), 600)}")
+                for k, v in redact_headers(req.get("headers") or {}).items():
+                    lines.append(f"{k}: {redact_text(str(v), 300)}")
+                if req.get("body"):
+                    lines.append("")
+                    lines.append(redact_text(str(req["body"]), 600))
+                lines.append("```")
+                lines.append("")
+                if res:
+                    lines.append(f"**Response {idx}** — HTTP {res.get('status', '?')} ({ev.get('elapsed_ms', '?')} ms)")
+                    lines.append("")
+                    lines.append("```http")
+                    for k in ("content-type", "location", "access-control-allow-origin", "access-control-allow-credentials", "set-cookie"):
+                        if k in (res.get("headers") or {}):
+                            lines.append(f"{k}: {redact_text(str(res['headers'][k]), 300)}")
+                    lines.append("")
+                    lines.append(redact_text(str(res.get("body", "")), 700))
+                    lines.append("```")
+                    lines.append("")
+        if f.ai_review:
+            lines.append("### AI Triage Review")
+            lines.append("")
+            ar = f.ai_review
+            lines.append(f"- True positive: **{ar.get('is_true_positive')}** (confidence {ar.get('confidence')}, model {ar.get('model')})")
+            lines.append(f"- Reason: {ar.get('reason')}")
+            if ar.get("reproduction_steps"):
+                lines.append("")
+                lines.append("Reproduction steps from triage:")
+                for n, step in enumerate(ar["reproduction_steps"], 1):
+                    lines.append(f"{n}. {step}")
+            lines.append("")
+        if f.remediation:
+            lines.append("### Remediation")
+            lines.append("")
+            lines.append(f.remediation)
+            lines.append("")
+        lines.append("---")
+        lines.append("")
+    lines.append("_Generated by OmniBugHunter. Validate every finding manually before submitting._")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _md(text: str) -> str:
+    return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+def render_json(findings: list[Finding], engagement: str = "engagement", stats: dict[str, Any] | None = None) -> str:
+    payload = {
+        "tool": "omnibughunter",
+        "version": 1,
+        "engagement": engagement,
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "summary": severity_counts(findings),
+        "stats": stats or {},
+        "findings": [f.to_dict() for f in findings],
+    }
+    return json.dumps(payload, indent=2, ensure_ascii=False)
+
+
+def render_sarif(findings: list[Finding]) -> str:
+    rules: dict[str, dict[str, Any]] = {}
+    results = []
+    for f in findings:
+        if f.bug_class not in rules:
+            rules[f.bug_class] = {
+                "id": f.bug_class,
+                "name": f.bug_class.replace(".", "_"),
+                "shortDescription": {"text": f.title},
+                "fullDescription": {"text": (f.description or f.title)[:1000]},
+                "helpUri": f"https://cwe.mitre.org/data/definitions/{f.cwe.split('-')[-1]}.html" if f.cwe.startswith("CWE-") else "",
+                "properties": {"severity": f.severity, "cvss": f.cvss_score, "tags": [f.bug_class.split(".")[0]] + f.tags},
+            }
+        results.append(
+            {
+                "ruleId": f.bug_class,
+                "level": SARIF_LEVEL.get(f.severity, "warning"),
+                "message": {"text": f"{f.title}: {f.description[:500]}"},
+                "locations": [{"physicalLocation": {"artifactLocation": {"uri": f.url}}}],
+                "properties": {
+                    "severity": f.severity,
+                    "confidence": f.confidence,
+                    "parameter": f.parameter,
+                    "cvss": f.cvss_score,
+                    "tags": f.tags,
+                },
+                "fingerprints": {"omnibughunter/v1": f.id},
+            }
+        )
+    sarif = {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "OmniBugHunter",
+                        "version": "1.0.0",
+                        "informationUri": "https://github.com/elementalsouls",
+                        "rules": list(rules.values()),
+                    }
+                },
+                "results": results,
+            }
+        ],
+    }
+    return json.dumps(sarif, indent=2, ensure_ascii=False)
+
+
+def render_hackerone(finding: Finding) -> str:
+    ev_lines = []
+    for i, ev in enumerate(finding.evidence, 1):
+        req = ev.get("request") or {}
+        res = ev.get("response") or {}
+        ev_lines.append(f"### Request {i}")
+        ev_lines.append("```http")
+        ev_lines.append(f"{req.get('method', finding.method)} {redact_text(str(req.get('url', finding.url)), 600)}")
+        for k, v in redact_headers(req.get("headers") or {}).items():
+            ev_lines.append(f"{k}: {redact_text(str(v), 300)}")
+        if req.get("body"):
+            ev_lines.append("")
+            ev_lines.append(redact_text(str(req["body"]), 800))
+        if res:
+            ev_lines.append("```")
+            ev_lines.append(f"### Response {i} — HTTP {res.get('status', '?')}")
+            ev_lines.append("```http")
+            for k in ("content-type", "location", "access-control-allow-origin", "set-cookie"):
+                if k in (res.get("headers") or {}):
+                    ev_lines.append(f"{k}: {redact_text(str(res['headers'][k]), 300)}")
+            ev_lines.append("")
+            ev_lines.append(redact_text(str(res.get("body", "")), 900))
+        ev_lines.append("```")
+    steps = []
+    if finding.ai_review and finding.ai_review.get("reproduction_steps"):
+        steps = [f"{i}. {s}" for i, s in enumerate(finding.ai_review["reproduction_steps"], 1)]
+    else:
+        steps = [
+            f"1. Authenticate as a normal user and send: `{finding.method} {finding.url}`" + (f" with parameter `{finding.parameter}`" if finding.parameter else ""),
+            "2. Use the request/response captured in the Evidence section below.",
+            "3. Observe the behaviour described in Summary.",
+        ]
+    return "\n".join(
+        [
+            f"## {finding.title}",
+            "",
+            f"**Severity:** {SEVERITY_EMOJI[finding.severity]} · **CVSS:** {finding.cvss_score or 'n/a'} `{finding.cvss_vector}` · **CWE:** {finding.cwe or 'n/a'}",
+            "",
+            "### Summary",
+            finding.description or finding.title,
+            "",
+            "### Steps To Reproduce",
+            *steps,
+            "",
+            "### Impact",
+            finding.impact or "See summary.",
+            "",
+            "### Supporting Material / References",
+            *ev_lines,
+            "",
+            "### Remediation",
+            finding.remediation or "See recommendation in the report.",
+            "",
+        ]
+    )
+
+
+def write_report(findings: list[Finding], path: str | Path, fmt: str = "md", **kwargs: Any) -> Path:
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fmt = fmt.lower()
+    if fmt in ("md", "markdown"):
+        content = render_markdown(findings, **kwargs)
+    elif fmt == "json":
+        content = render_json(findings, **{k: v for k, v in kwargs.items() if k in ("engagement", "stats")})
+    elif fmt == "sarif":
+        content = render_sarif(findings)
+    else:
+        raise ValueError(f"unsupported report format: {fmt}")
+    p.write_text(content)
+    return p

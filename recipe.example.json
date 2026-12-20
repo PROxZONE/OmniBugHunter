@@ -1,0 +1,49 @@
+{
+  "business": {
+    "flows": [
+      {
+        "name": "checkout-flow",
+        "identity": "alice",
+        "steps": [
+          { "method": "POST", "url": "/api/cart", "json": { "product_id": 1, "quantity": 1, "price": 49.99 } },
+          { "method": "POST", "url": "/api/checkout", "json": {} }
+        ],
+        "price_fields": ["price"],
+        "quantity_fields": ["quantity"],
+        "total_field": "total"
+      }
+    ]
+  },
+  "idor": [
+    { "method": "GET", "url": "/api/orders/1001", "owner": "alice", "attacker": "bob" }
+  ],
+  "mass_assignment": [
+    { "method": "PATCH", "url": "/api/profile", "identity": "alice", "json": { "name": "Alice" } }
+  ],
+  "login": {
+    "url": "/api/login",
+    "json": { "username": "alice", "password": "password123" },
+    "valid_username": "alice",
+    "invalid_username": "no-such-user-ombh",
+    "wrong_password": "wrong-password-ombh"
+  },
+  "session": {
+    "login": { "url": "/api/login", "json": { "username": "alice", "password": "password123" } },
+    "protected": { "url": "/api/profile", "identity": "alice" }
+  },
+  "race": [
+    {
+      "name": "gift-card-double-spend",
+      "url": "/api/redeem",
+      "identity": "alice",
+      "json": { "code": "GIFT-100" },
+      "concurrency": 8,
+      "max_success": 1,
+      "success_field": "credited"
+    }
+  ],
+  "rate_limit": [
+    { "method": "GET", "url": "/api/products/1", "requests": 15 }
+  ],
+  "graphql": ["/api/graphql"]
+}

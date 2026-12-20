@@ -1,0 +1,444 @@
+"""Deliberately vulnerable local lab used by the eval set and tests.
+
+This is a test fixture: every vulnerability here is intentional, the server binds
+to 127.0.0.1 only, and the "command injection" sink emulates `sleep` without
+executing a shell. Do not deploy this app anywhere.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import re
+import sqlite3
+import threading
+import time
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+PRODUCTS = {
+    1: {"id": 1, "name": "Mechanical Keyboard", "price": 49.99, "stock": 10},
+    2: {"id": 2, "name": "USB-C Hub", "price": 29.50, "stock": 25},
+    3: {"id": 3, "name": "Monitor Stand", "price": 79.00, "stock": 5},
+}
+USERS = {
+    "alice": {"username": "alice", "password": "password123", "email": "alice@example.test", "role": "user", "is_admin": False, "balance": 100},
+    "bob": {"username": "bob", "password": "password456", "email": "bob@example.test", "role": "user", "is_admin": False, "balance": 50},
+}
+SESSIONS = {"token-alice": "alice", "token-bob": "bob"}
+ORDERS = {
+    1001: {"id": 1001, "owner": "alice", "email": "alice@example.test", "total": 49.99, "status": "shipped"},
+    1002: {"id": 1002, "owner": "bob", "email": "bob@example.test", "total": 29.50, "status": "processing"},
+}
+JWT_SECRET = "secret"  # intentionally weak
+REDEEM_CODES = {"GIFT-100": {"amount": 100, "used": False}}
+COUPONS = {"WELCOME10": 10}
+
+
+class LabState:
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.carts: dict[str, dict] = {}
+        self.cart_seq = 0
+        self.revoked: set[str] = set()
+        self.sessions: dict[str, str] = dict(SESSIONS)
+        self.users: dict[str, dict] = json.loads(json.dumps(USERS))
+        self.redeem_codes: dict[str, dict] = json.loads(json.dumps(REDEEM_CODES))
+        self.db = sqlite3.connect(":memory:", check_same_thread=False)
+        self.db_lock = threading.Lock()
+        self.db.execute("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price REAL)")
+        self.db.executemany("INSERT INTO products VALUES (?,?,?)", [(i, p["name"], p["price"]) for i, p in PRODUCTS.items()])
+        self.db.commit()
+
+
+class LabHandler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    state: LabState
+    server_version = "OmniLab/1.0"
+    sys_version = ""
+
+    # --- plumbing ----------------------------------------------------------
+
+    def log_message(self, *args) -> None:  # keep test output quiet
+        return
+
+    def _body(self) -> bytes:
+        length = int(self.headers.get("Content-Length") or 0)
+        return self.rfile.read(length) if length else b""
+
+    def _json_body(self):
+        try:
+            return json.loads(self._body() or b"{}")
+        except ValueError:
+            return None
+
+    def _session_user(self) -> str | None:
+        token = self.headers.get("X-Session") or ""
+        cookie = self.headers.get("Cookie") or ""
+        m = re.search(r"sessionid=([^;]+)", cookie)
+        if m and m.group(1) in self.state.sessions:
+            return self.state.sessions[m.group(1)]
+        return self.state.sessions.get(token)
+
+    def _send(self, status: int, body: bytes | str = b"", content_type: str = "application/json", extra: dict | None = None) -> None:
+        data = body.encode() if isinstance(body, str) else body
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        # Intentionally missing: CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def _json(self, status: int, obj, extra: dict | None = None) -> None:
+        self._send(status, json.dumps(obj), "application/json", extra)
+
+    # --- dispatch ----------------------------------------------------------
+
+    def do_GET(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        path = parsed.path
+        qs = parse_qs(parsed.query)
+        q = (qs.get("q") or [""])[0]
+
+        if path == "/":
+            self._send(200, HOME_HTML, "text/html")
+        elif path == "/dashboard":
+            origin = self.headers.get("Origin")
+            extra = {}
+            if origin:
+                extra = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true"}
+            self._send(200, "<html><body><h1>Dashboard</h1></body></html>", "text/html", extra)
+        elif path == "/search":
+            self._search(q)
+        elif path == "/redirect":
+            target = (qs.get("next") or ["/"])[0]
+            self._send(302, b"", "text/plain", {"Location": target})
+        elif path == "/.env":
+            self._send(200, "APP_KEY=lab-demo-not-real\nDB_PASSWORD=lab-demo-password-do-not-use\n", "text/plain")
+        elif path == "/openapi.json":
+            self._send(200, json.dumps(OPENAPI_SPEC), "application/json")
+        elif path == "/api/products":
+            self._json(200, {"products": list(PRODUCTS.values())})
+        elif path.startswith("/api/products/"):
+            try:
+                pid = int(path.rsplit("/", 1)[1])
+            except ValueError:
+                return self._json(400, {"error": "bad id"})
+            product = PRODUCTS.get(pid)
+            return self._json(200, product) if product else self._json(404, {"error": "not found"})
+        elif path.startswith("/api/orders/"):
+            self._order(path)
+        elif path == "/api/profile":
+            user = self._session_user()
+            if not user:
+                return self._json(401, {"error": "auth required"})
+            return self._json(200, self.state.users[user])
+        elif path == "/api/admin":
+            user = self._session_user()
+            if not user:
+                return self._json(401, {"error": "auth required"})
+            if not self.state.users[user].get("is_admin"):
+                return self._json(403, {"error": "admin only"})
+            return self._json(200, {"admin": True, "users": list(self.state.users)})
+        elif path == "/api/fetch":
+            self._fetch((qs.get("url") or [""])[0])
+        elif path == "/api/template":
+            name = (qs.get("name") or [""])[0]
+            self._send(200, f"<html><body><h1>Hello {render_lab_template(name)}</h1></body></html>", "text/html")
+        elif path == "/api/ping":
+            self._ping((qs.get("host") or [""])[0])
+        elif path == "/api/jwt/me":
+            self._jwt_me()
+        else:
+            self._json(404, {"error": "not found"})
+
+    def do_POST(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        path = parsed.path
+        body = self._json_body()
+        if path == "/api/cart":
+            return self._cart(body)
+        if path == "/api/checkout":
+            return self._checkout()
+        if path == "/api/quote":
+            return self._quote(body)
+        if path == "/api/login":
+            return self._login(body)
+        if path == "/api/redeem":
+            return self._redeem(body)
+        if path == "/api/coupon":
+            return self._coupon(body)
+        if path == "/api/graphql":
+            return self._graphql(body)
+        return self._json(404, {"error": "not found"})
+
+    def do_PATCH(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        if parsed.path == "/api/profile":
+            return self._profile_patch(self._json_body())
+        return self._json(404, {"error": "not found"})
+
+    # --- handlers ----------------------------------------------------------
+
+    def _search(self, q: str) -> None:
+        # VULNERABLE: SQL built by string formatting and output rendered unescaped
+        try:
+            with self.state.db_lock:
+                rows = self.state.db.execute(f"SELECT id, name, price FROM products WHERE name LIKE '%{q}%'").fetchall()
+        except sqlite3.Error as exc:
+            return self._send(500, f"<html><body><h1>Database error</h1><pre>sqlite3.OperationalError: {exc}</pre></body></html>", "text/html")
+        items = "".join(f"<li>{r[1]} - ${r[2]}</li>" for r in rows)
+        self._send(200, f"<html><body><h1>Results for {q}</h1><ul>{items}</ul></body></html>", "text/html")
+
+    def _order(self, path: str) -> None:
+        user = self._session_user()
+        if not user:
+            return self._json(401, {"error": "auth required"})
+        try:
+            oid = int(path.rsplit("/", 1)[1])
+        except ValueError:
+            return self._json(400, {"error": "bad id"})
+        order = ORDERS.get(oid)
+        if not order:
+            return self._json(404, {"error": "not found"})
+        # VULNERABLE: no ownership check — any authenticated user reads any order
+        self._json(200, order)
+
+    def _cart(self, body) -> None:
+        if not isinstance(body, dict):
+            return self._json(400, {"error": "json required"})
+        # VULNERABLE: trusts client-supplied price and quantity
+        try:
+            price = float(body.get("price", 0))
+            qty = float(body.get("quantity", 1))
+            pid = int(body.get("product_id", 1))
+        except (TypeError, ValueError):
+            return self._json(400, {"error": "invalid fields"})
+        user = self._session_user() or "anon"
+        with self.state.lock:
+            self.state.cart_seq += 1
+            cart_id = self.state.cart_seq
+            total = round(price * qty, 4)
+            self.state.carts[user] = {
+                "cart_id": cart_id,
+                "product_id": pid,
+                "unit_price": price,
+                "quantity": qty,
+                "total": total,
+                "currency": body.get("currency", "USD"),
+            }
+        self._json(200, {"ok": True, "cart_id": cart_id, "unit_price": price, "quantity": qty, "total": total, "currency": body.get("currency", "USD")})
+
+    def _quote(self, body) -> None:
+        # Safe control: ignores any client-supplied price and computes from the catalog
+        if not isinstance(body, dict):
+            return self._json(400, {"error": "json required"})
+        try:
+            pid = int(body.get("product_id", 1))
+            qty = int(body.get("quantity", 1))
+        except (TypeError, ValueError):
+            return self._json(400, {"error": "invalid quantity"})
+        if qty < 1 or qty > 100:
+            return self._json(400, {"error": "quantity out of range"})
+        product = PRODUCTS.get(pid)
+        if not product:
+            return self._json(404, {"error": "unknown product"})
+        total = round(product["price"] * qty, 2)
+        self._json(200, {"ok": True, "total": total, "unit_price": product["price"], "quantity": qty})
+
+    def _checkout(self) -> None:
+        user = self._session_user() or "anon"
+        with self.state.lock:
+            cart = self.state.carts.pop(user, None)
+        if not cart:
+            return self._json(400, {"error": "empty cart"})
+        self._json(200, {"ok": True, "status": "paid", "order_id": 5000 + cart["cart_id"], "total": cart["total"], "currency": cart["currency"]})
+
+    def _login(self, body) -> None:
+        if not isinstance(body, dict):
+            return self._json(400, {"error": "json required"})
+        username = body.get("username", "")
+        password = body.get("password", "")
+        account = self.state.users.get(username)
+        if not account:
+            # VULNERABLE: user enumeration via distinct error
+            return self._json(401, {"error": "No such user"})
+        if account["password"] != password:
+            return self._json(401, {"error": "Invalid password"})
+        # VULNERABLE session fixation: a client-supplied session id is adopted on login
+        incoming = re.search(r"sessionid=([^;]+)", self.headers.get("Cookie") or "")
+        session_id = incoming.group(1) if incoming else f"token-{username}"
+        with self.state.lock:
+            self.state.sessions[session_id] = username
+        cookie = f"sessionid={session_id}; Path=/"  # VULNERABLE: no HttpOnly/Secure/SameSite
+        self._json(200, {"ok": True, "user": username}, {"Set-Cookie": cookie})
+
+    def _redeem(self, body) -> None:
+        if not isinstance(body, dict):
+            return self._json(400, {"error": "json required"})
+        user = self._session_user()
+        if not user:
+            return self._json(401, {"error": "auth required"})
+        code = body.get("code", "")
+        entry = self.state.redeem_codes.get(code)
+        if not entry:
+            return self._json(404, {"credited": False, "reason": "unknown code"})
+        # VULNERABLE: check-then-act across a delay without a lock (TOCTOU race)
+        if entry["used"]:
+            return self._json(200, {"credited": False, "reason": "already used"})
+        time.sleep(0.08)
+        entry["used"] = True
+        users = self.state.users
+        users[user]["balance"] = users[user].get("balance", 0) + entry["amount"]
+        self._json(200, {"credited": True, "code": code, "balance": users[user]["balance"]})
+
+    def _coupon(self, body) -> None:
+        if not isinstance(body, dict):
+            return self._json(400, {"error": "json required"})
+        code = body.get("code", "")
+        if code not in COUPONS:
+            return self._json(404, {"error": "invalid coupon"})
+        discount = float(body.get("discount", COUPONS[code]))
+        # VULNERABLE: client can set the discount amount and stack coupons
+        self._json(200, {"ok": True, "code": code, "discount": discount})
+
+    def _profile_patch(self, body) -> None:
+        user = self._session_user()
+        if not user:
+            return self._json(401, {"error": "auth required"})
+        if not isinstance(body, dict):
+            return self._json(400, {"error": "json required"})
+        # VULNERABLE: blindly binds every client field to the user record
+        for k, v in body.items():
+            if k != "password":
+                self.state.users[user][k] = v
+        self._json(200, {"ok": True, **self.state.users[user]})
+
+    def _fetch(self, url: str) -> None:
+        if not re.match(r"^https?://", url or ""):
+            return self._json(400, {"error": "url required"})
+        # VULNERABLE: fetches arbitrary server-side URLs (SSRF)
+        try:
+            with urllib.request.urlopen(url, timeout=2) as r:
+                data = r.read(2048).decode("utf-8", errors="replace")
+            self._json(200, {"ok": True, "content": data})
+        except Exception as exc:
+            self._json(200, {"ok": False, "error": str(exc)})
+
+    def _ping(self, host: str) -> None:
+        # Lab fixture: emulates a time-consuming shell ping when "sleep N" is injected.
+        # No shell is ever executed; only time.sleep is called.
+        m = re.search(r"sleep\s+(\d+)", host or "")
+        if m:
+            time.sleep(min(int(m.group(1)), 6))
+            return self._json(200, {"ok": True, "output": "slept"})
+        self._json(200, {"ok": True, "output": f"PING {host}: 1 packets transmitted"})
+
+    def _jwt_me(self) -> None:
+        auth = self.headers.get("Authorization") or ""
+        token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        parts = token.split(".")
+        if len(parts) != 3:
+            return self._json(401, {"error": "invalid token"})
+        try:
+            header = json.loads(_b64d(parts[0]))
+            payload = json.loads(_b64d(parts[1]))
+        except Exception:
+            return self._json(401, {"error": "invalid token"})
+        alg = str(header.get("alg", "")).lower()
+        if alg == "none":
+            # VULNERABLE: accepts unsigned tokens
+            return self._json(200, {"user": payload.get("sub"), "role": payload.get("role", "user")})
+        if alg == "hs256":
+            expected = _b64e(hmac.new(JWT_SECRET.encode(), f"{parts[0]}.{parts[1]}".encode(), hashlib.sha256).digest())
+            if hmac.compare_digest(expected, parts[2]):
+                # VULNERABLE: exp is never checked
+                return self._json(200, {"user": payload.get("sub"), "role": payload.get("role", "user")})
+        return self._json(401, {"error": "invalid signature"})
+
+    def _graphql(self, body) -> None:
+        query = (body or {}).get("query", "") if isinstance(body, dict) else ""
+        if "__schema" in query:
+            # VULNERABLE: introspection enabled in production
+            return self._json(200, {"data": {"__schema": {"queryType": {"name": "Query"}, "types": [{"name": "Query"}, {"name": "User"}, {"name": "Order"}]}}})
+        return self._json(200, {"data": {}})
+
+
+HOME_HTML = """<html><body>
+<h1>OmniLab Shop</h1>
+<form action="/search" method="get"><input name="q" value="keyboard"><button>Search</button></form>
+<ul>
+<li><a href="/search?q=keyboard">Keyboards</a></li>
+<li><a href="/dashboard">Dashboard</a></li>
+<li><a href="/api/products/1">Product 1</a></li>
+<li><a href="/api/orders/1001">Order 1001</a></li>
+<li><a href="/redirect?next=/dashboard">Docs</a></li>
+<li><a href="/api/template?name=world">Greeting</a></li>
+<li><a href="/api/fetch?url=https://example.com">Preview</a></li>
+<li><a href="/api/ping?host=127.0.0.1">Ping</a></li>
+</ul></body></html>"""
+
+OPENAPI_SPEC = {
+    "openapi": "3.0.0",
+    "info": {"title": "OmniLab Shop API", "version": "1.0"},
+    "paths": {
+        "/api/cart": {"post": {"requestBody": {"content": {"application/json": {"schema": {"properties": {"product_id": {"type": "integer"}, "quantity": {"type": "integer"}, "price": {"type": "number"}}}}}}}},
+        "/api/checkout": {"post": {}},
+        "/api/profile": {"patch": {"requestBody": {"content": {"application/json": {"schema": {"properties": {"role": {"type": "string"}, "balance": {"type": "number"}}}}}}}},
+        "/api/coupon": {"post": {"requestBody": {"content": {"application/json": {"schema": {"properties": {"code": {"type": "string"}, "discount": {"type": "number"}}}}}}}},
+    },
+}
+
+
+def render_lab_template(name: str) -> str:
+    # VULNERABLE: evaluates {{a*b}} expressions in user input
+    def repl(m):
+        a, op, b = int(m.group(1)), m.group(2), int(m.group(3))
+        return str({"*": a * b, "+": a + b, "-": a - b}[op])
+    return re.sub(r"\{\{\s*(\d+)\s*([*+\-])\s*(\d+)\s*\}\}", repl, name)
+
+
+def _b64d(part: str) -> bytes:
+    return base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))
+
+
+def _b64e(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def make_jwt(payload: dict, alg: str = "HS256", secret: str = JWT_SECRET) -> str:
+    header = _b64e(json.dumps({"alg": alg, "typ": "JWT"}).encode())
+    body = _b64e(json.dumps(payload).encode())
+    if alg.lower() == "none":
+        return f"{header}.{body}."
+    sig = _b64e(hmac.new(secret.encode(), f"{header}.{body}".encode(), hashlib.sha256).digest())
+    return f"{header}.{body}.{sig}"
+
+
+def make_server(host: str = "127.0.0.1", port: int = 0) -> ThreadingHTTPServer:
+    state = LabState()
+    handler = type("_BoundLabHandler", (LabHandler,), {"state": state})
+    server = ThreadingHTTPServer((host, port), handler)
+    server.daemon_threads = True
+    return server
+
+
+def run_lab(host: str = "127.0.0.1", port: int = 8765) -> None:
+    server = make_server(host, port)
+    print(f"OmniLab vulnerable fixture listening on http://{host}:{server.server_address[1]} (Ctrl+C to stop)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    run_lab()

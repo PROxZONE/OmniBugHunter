@@ -1,0 +1,16 @@
+{
+  "engagement": "example-bounty",
+  "authorized": true,
+  "authorization_note": "Describe the bug-bounty program, signed engagement or app you own that authorizes testing.",
+  "targets": ["http://127.0.0.1:8765"],
+  "exclude": ["/api/account/delete"],
+  "max_rps": 5,
+  "max_requests": 1500,
+  "timeout": 8,
+  "allow_local": true,
+  "identities": {
+    "alice": { "headers": { "X-Session": "token-alice" } },
+    "bob": { "headers": { "X-Session": "token-bob" } }
+  },
+  "tokens": []
+}

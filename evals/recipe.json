@@ -1,0 +1,70 @@
+{
+  "endpoints": [
+    { "method": "GET", "url": "/api/template", "params": ["name"] },
+    { "method": "GET", "url": "/api/ping", "params": ["host"] }
+  ],
+  "business": {
+    "flows": [
+      {
+        "name": "checkout-flow",
+        "identity": "alice",
+        "steps": [
+          { "method": "POST", "url": "/api/cart", "json": { "product_id": 1, "quantity": 1, "price": 49.99 } },
+          { "method": "POST", "url": "/api/checkout", "json": {} }
+        ],
+        "price_fields": ["price"],
+        "quantity_fields": ["quantity"],
+        "total_field": "total"
+      },
+      {
+        "name": "safe-quote",
+        "identity": "alice",
+        "steps": [
+          { "method": "POST", "url": "/api/quote", "json": { "product_id": 1, "quantity": 1, "price": 49.99 } }
+        ],
+        "price_fields": ["price"],
+        "quantity_fields": ["quantity"],
+        "total_field": "total"
+      }
+    ]
+  },
+  "idor": [
+    { "method": "GET", "url": "/api/orders/1001", "owner": "alice", "attacker": "bob" }
+  ],
+  "authz": [
+    { "method": "GET", "url": "/api/admin", "identity": "bob", "label": "admin panel" }
+  ],
+  "mass_assignment": [
+    { "method": "PATCH", "url": "/api/profile", "identity": "alice", "json": { "name": "Alice" } }
+  ],
+  "login": {
+    "url": "/api/login",
+    "json": { "username": "alice", "password": "password123" },
+    "valid_username": "alice",
+    "invalid_username": "no-such-user-ombh",
+    "wrong_password": "wrong-password-ombh"
+  },
+  "session": {
+    "login": { "url": "/api/login", "json": { "username": "alice", "password": "password123" } },
+    "protected": { "url": "/api/profile", "identity": "alice" }
+  },
+  "race": [
+    {
+      "name": "gift-card-double-spend",
+      "url": "/api/redeem",
+      "identity": "alice",
+      "json": { "code": "GIFT-100" },
+      "concurrency": 8,
+      "max_success": 1,
+      "success_field": "credited"
+    }
+  ],
+  "rate_limit": [
+    { "method": "GET", "url": "/api/products/1", "requests": 12 }
+  ],
+  "graphql": ["/api/graphql"],
+  "jwt": {
+    "protected_url": "/api/jwt/me",
+    "tokens": ["__JWT_ALG_NONE__", "__JWT_WEAK__", "__JWT_EXPIRED__"]
+  }
+}

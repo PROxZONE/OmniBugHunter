@@ -1,0 +1,114 @@
+import unittest
+
+from ombh.ai.providers import LLMResponse, extract_json
+from ombh.ai.triage import build_triage_messages, triage_finding, validate_triage
+from ombh.models import Finding
+
+
+GOOD = {
+    "is_true_positive": True,
+    "confidence": "high",
+    "severity": "high",
+    "reason": "Server accepted price=0 and returned total 0.",
+    "reproduction_steps": ["POST /api/cart with price 0", "POST /api/checkout", "Observe total 0"],
+    "remediation": "Compute price server-side.",
+}
+
+
+class ScriptedRouter:
+    def __init__(self, texts):
+        self.texts = list(texts)
+        self.calls = 0
+        self.chain = [("openai", "scripted")]
+        self.total_cost_usd = 0.0
+        self.calls_made = 0
+
+    def complete(self, messages, **kw):
+        self.calls += 1
+        self.calls_made += 1
+        text = self.texts.pop(0)
+        return LLMResponse(text=text, provider="openai", model="scripted", prompt_tokens=50, completion_tokens=30, cost_usd=0.001)
+
+    def complete_json(self, messages, **kw):
+        resp = self.complete(messages, **kw)
+        parsed = extract_json(resp.text)
+        if parsed is None:
+            from ombh.ai.providers import LLMFormatError
+
+            raise LLMFormatError(f"invalid JSON: {resp.text[:100]}")
+        return parsed, resp
+
+
+def make_finding():
+    return Finding(
+        title="Price tampering accepted",
+        bug_class="business_logic.price_tampering",
+        severity="critical",
+        url="http://127.0.0.1:8765/api/checkout",
+        parameter="price",
+        description="price=0 accepted",
+        confidence="confirmed",
+        evidence=[{"request": {"method": "POST", "url": "http://x"}, "response": {"status": 200, "body": '{"total": 0}'}}],
+    )
+
+
+class TriageTests(unittest.TestCase):
+    def test_validate_triage(self):
+        self.assertEqual(validate_triage(GOOD), (True, ""))
+        for key, bad in [
+            ("is_true_positive", "yes"),
+            ("confidence", "certain"),
+            ("severity", "catastrophic"),
+            ("reason", ""),
+            ("reproduction_steps", "step 1"),
+            ("remediation", None),
+        ]:
+            broken = dict(GOOD)
+            broken[key] = bad
+            ok, reason = validate_triage(broken)
+            self.assertFalse(ok, key)
+            self.assertIn(key.split("_")[0][:5], reason.lower() + key)
+        missing = dict(GOOD)
+        del missing["reason"]
+        self.assertFalse(validate_triage(missing)[0])
+
+    def test_triage_success_updates_finding(self):
+        router = ScriptedRouter(['```json\n' + __import__("json").dumps(GOOD) + "\n```"])
+        f = make_finding()
+        out, err = triage_finding(router, f)
+        self.assertIsNone(err)
+        self.assertEqual(out.ai_review["is_true_positive"], True)
+        self.assertEqual(out.ai_review["model"], "openai:scripted")
+        self.assertEqual(len(out.ai_review["reproduction_steps"]), 3)
+        self.assertEqual(router.calls, 1)
+
+    def test_triage_retries_after_schema_failure(self):
+        import json
+
+        bad = dict(GOOD)
+        bad["severity"] = "urgent"
+        router = ScriptedRouter([json.dumps(bad), json.dumps(GOOD)])
+        f = make_finding()
+        out, err = triage_finding(router, f)
+        self.assertIsNone(err)
+        self.assertEqual(router.calls, 2)
+        self.assertEqual(out.ai_review["severity"], "high")
+
+    def test_triage_reports_invalid_json(self):
+        router = ScriptedRouter(["not json at all"])
+        f = make_finding()
+        out, err = triage_finding(router, f)
+        self.assertIn("invalid JSON", err)
+        self.assertIsNone(out.ai_review)
+
+    def test_triage_messages_include_evidence(self):
+        msgs = build_triage_messages(make_finding())
+        self.assertEqual(msgs[0]["role"], "system")
+        self.assertIn("is_true_positive", msgs[0]["content"])
+        self.assertIn("business_logic.price_tampering", msgs[1]["content"])
+        self.assertIn("price=0 accepted", msgs[1]["content"])
+        self.assertIn('\\"total\\": 0', msgs[1]["content"])
+
+
+if __name__ == "__main__":
+    unittest.main()
