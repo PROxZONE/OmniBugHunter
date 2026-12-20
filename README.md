@@ -74,6 +74,19 @@ python3 -m ombh hunt --scope scope.json --recipe recipe.example.json --active \
 
 `--yes-active` auto-approves active agent tools; without it the agent asks before every mutating request or check (and denies them in non-interactive shells).
 
+### Cross-shell launchers
+
+Run OmniBugHunter from any shell without activating a virtualenv (the launchers pick `.venv` if present, otherwise system Python):
+
+| Shell | Run | Install / setup |
+|---|---|---|
+| POSIX sh / bash / zsh | `scripts/ombh.sh --help` | `scripts/install.sh` |
+| PowerShell (Windows, macOS, Linux) | `./scripts/ombh.ps1 --help` | `./scripts/install.ps1` |
+| Windows cmd | `scripts\ombh.cmd --help` | `scripts\install.ps1` |
+| Any Python shell / REPL | `python -m ombh --help` | `pip install -e ".[dev]"` |
+
+All launchers forward arguments unchanged to `python -m ombh` and work from any working directory.
+
 ---
 
 ## Providers
@@ -237,7 +250,7 @@ With a provider key, add `--llm openai:gpt-4o-mini` to also run AI triage over e
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -t .    # 76 tests, ~15s, no network or API keys needed
+python3 -m unittest discover -s tests -t .    # 80 tests, ~15s, no network or API keys needed
 # or, with pytest:
 python3 -m pytest -q
 ```
@@ -267,6 +280,9 @@ ombh/
     business.py          price/qty/currency/pollution/race engine
     web.py               HTTP methods, LFI, CRLF, host header, CSRF, backups, NoSQL, XXE
     engine.py            orchestration, stats, trace
+scripts/
+  ombh.sh / ombh.ps1 / ombh.cmd   cross-shell launchers
+  install.sh / install.ps1        one-command setup
 assets/
   ombh-banner.jpg        README banner
 docs/
