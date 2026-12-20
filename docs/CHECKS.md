@@ -1,6 +1,6 @@
 # Check coverage
 
-OmniBugHunter runs 29 deterministic checks. Each check has a stable name (used with `--checks`), a bug class, a CWE and offline unit tests.
+OmniBugHunter runs 33 deterministic checks. Each check has a stable name (used with `--checks`), a bug class, a CWE and offline unit tests.
 
 ## Built-in checks
 
@@ -35,6 +35,10 @@ OmniBugHunter runs 29 deterministic checks. Each check has a stable name (used w
 | `xslt` | `injection.xslt` | active | CWE-91 | XSLT stylesheet injection: arithmetic evaluation or processor error |
 | `stack_traces` | `exposure.stack_trace` | active | CWE-209 | Verbose stack traces for Python, PHP, Ruby, ASP.NET, Classic ASP, Java and Node.js |
 | `deserialization` | `deserialization.untrusted` | safe | CWE-502 | PHP serialize(), Python pickle, Ruby Marshal/YAML markers in cookies/responses |
+| `framework_debug` | `exposure.framework_debug` | safe | CWE-215 | Go pprof/expvar, Rails info routes/properties, Laravel Ignition health-check and Debugbar, Spring Boot Actuator index/mappings, Jolokia JMX |
+| `source_disclosure` | `exposure.source_disclosure` | active | CWE-540 | Backup suffixes (`~`, `.bak`, `.old`, `.orig`, `.swp`, `.save`, `.phps`, `.txt`) and NTFS ADS (`::$DATA`) leaking PHP, Classic ASP, ASP.NET, Python, Ruby, JSP and Perl source |
+| `viewstate` | `misconfig.viewstate_mac` | active | CWE-345 | ASP.NET `__VIEWSTATE` tampering accepted without a MAC validation error |
+| `type_juggling` | `auth.type_juggling` | active | CWE-843 | PHP loose-comparison login bypass: magic hashes, booleans, `0`, array parameters |
 
 ## Payload library
 
@@ -47,12 +51,18 @@ git clone --depth 1 https://github.com/swisskyrepo/PayloadsAllTheThings.git ../P
 python3 -m ombh payloads --category sqli.error --limit 20
 ```
 
+## Security resource catalog
+
+`ombh/resources.py` bundles the 79 security lists linked from [Hack-with-Github/Awesome-Hacking](https://github.com/Hack-with-Github/Awesome-Hacking) (MIT) and maps each one to the OmniBugHunter areas it supports (web, api, auth, injection, payloads, headers, business, wordlists, discovery, labs, ai, cloud, network, hardware, forensics, threat_intel, osint, red_team, crypto, reverse, exploit, static, learning, mobile). `ombh resources --guide` prints the area-to-check map; the full table is in [RESOURCES.md](RESOURCES.md).
+
 ## Mapping to common bug-class checklists
 
 | Checklist category | Covered by |
 |---|---|
 | Injection (SQLi, NoSQLi, XSS, SSTI, CMDi, CRLF, XXE, LFI/path traversal, LDAP, HPP, XSLT) | `sqli`, `nosqli`, `xss`, `ssti`, `cmdi`, `crlf_injection`, `xxe`, `path_traversal`, `ldap`, `hpp`, `xslt` |
-| Language-specific exposure (Python, PHP, Ruby, ASP.NET, Classic ASP, Java, Node.js) | `stack_traces`, `deserialization`, `exposed_files` |
+| Language-specific exposure (Python, PHP, Ruby, ASP.NET, Classic ASP, Java, Node.js) | `stack_traces`, `deserialization`, `source_disclosure`, `viewstate`, `exposed_files` |
+| Framework debug and profiling exposure (Go, Rails, Laravel, Spring, Jolokia) | `framework_debug`, `exposed_files` |
+| Authentication logic flaws (type juggling, ViewState, JWT) | `type_juggling`, `viewstate`, `jwt`, `auth` |
 | Authentication and session (enumeration, rate limit, session fixation, JWT) | `auth`, `jwt`, `cookies` |
 | Access control (IDOR/BOLA, forced browsing, mass assignment) | `idor`, `exposed_files`, `business_logic` |
 | Business logic (price, quantity, currency, pollution, race conditions) | `business_logic` |

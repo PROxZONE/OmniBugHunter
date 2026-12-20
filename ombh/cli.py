@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from . import payloads as payload_lib
+from . import resources as resources_lib
 from .ai.providers import LLMError, ModelRouter, list_providers
 from .ai.triage import triage_findings
 from .evals import format_eval_summary, run_eval
@@ -247,6 +248,39 @@ def cmd_payloads(args) -> int:
     return 0
 
 
+def cmd_resources(args) -> int:
+    if args.area and args.area not in resources_lib.AREA_GUIDE:
+        print(f"unknown area: {args.area}. Available: {', '.join(resources_lib.areas())}", file=sys.stderr)
+        return 2
+    hits = resources_lib.search_resources(args.search, args.area, args.category)
+    if args.json:
+        payload: dict[str, object] = {
+            "source": resources_lib.AWESOME_HACKING_URL,
+            "count": len(hits),
+            "resources": [r.as_dict() for r in hits],
+        }
+        if args.guide:
+            payload["areas"] = resources_lib.AREA_GUIDE
+        print(json.dumps(payload, indent=2))
+        return 0
+    if args.guide and not (args.search or args.area or args.category):
+        print(f"OmniBugHunter areas mapped from {resources_lib.AWESOME_HACKING_URL}\n")
+        for area, guide in resources_lib.AREA_GUIDE.items():
+            names = [r.name for r in resources_lib.RESOURCES if area in r.areas]
+            print(f"{area:12} {len(names):>2} lists  {guide}")
+        print(f"\ntotal: {len(resources_lib.RESOURCES)} lists in {len(resources_lib.categories())} categories")
+        return 0
+    if not hits:
+        print("no resources match")
+        return 0
+    width = max(len(r.name) for r in hits)
+    for r in hits:
+        print(f"{r.name:<{width}}  [{r.category}]  {r.url}")
+        print(f"{' ' * (width + 2)}{r.description}  (areas: {', '.join(r.areas)})")
+    print(f"\n{len(hits)} of {len(resources_lib.RESOURCES)} lists • source: {resources_lib.AWESOME_HACKING_URL}")
+    return 0
+
+
 def cmd_lab(args) -> int:
     run_lab(args.host, args.port)
     return 0
@@ -328,6 +362,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--source", default="", help="path to a local PayloadsAllTheThings checkout (default: auto-detect / OMBH_PAYLOADS_DIR)")
     p.add_argument("--json", action="store_true", help="emit JSON")
     p.set_defaults(func=cmd_payloads)
+
+    p = sub.add_parser("resources", help="browse the security resource catalog from Awesome-Hacking mapped to check areas")
+    p.add_argument("--search", "-s", default="", help="filter by keyword in name, description, category, area or URL")
+    p.add_argument("--area", default="", help="filter by OmniBugHunter area: " + ", ".join(resources_lib.areas()))
+    p.add_argument("--category", "-c", default="", help="filter by category: " + ", ".join(resources_lib.categories()))
+    p.add_argument("--guide", action="store_true", help="show how each area maps to OmniBugHunter checks")
+    p.add_argument("--json", action="store_true", help="emit JSON")
+    p.set_defaults(func=cmd_resources)
 
     p = sub.add_parser("lab", help="run the deliberately vulnerable OmniLab fixture on 127.0.0.1")
     p.add_argument("--host", default="127.0.0.1")

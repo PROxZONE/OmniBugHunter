@@ -76,6 +76,24 @@ class LabHandler(BaseHTTPRequestHandler):
         except ValueError:
             return None
 
+    def _post_data(self):
+        raw = self._body()
+        if not raw:
+            return {}
+        ctype = (self.headers.get("Content-Type") or "").lower()
+        if "application/x-www-form-urlencoded" in ctype:
+            out: dict = {}
+            for key, values in parse_qs(raw.decode("utf-8", errors="replace"), keep_blank_values=True).items():
+                if key.endswith("[]"):
+                    out[key[:-2]] = values
+                else:
+                    out[key] = values[-1] if len(values) == 1 else values
+            return out
+        try:
+            return json.loads(raw)
+        except ValueError:
+            return None
+
     def _session_user(self) -> str | None:
         token = self.headers.get("X-Session") or ""
         cookie = self.headers.get("Cookie") or ""
@@ -120,6 +138,14 @@ class LabHandler(BaseHTTPRequestHandler):
         "/api/asp-error": ("_get_asp_error", True),
         "/api/legacy-session": ("_get_legacy_session", True),
         "/api/jwt/me": ("_jwt_me", False),
+        "/debug/pprof/": ("_get_pprof", False),
+        "/rails/info/routes": ("_get_rails_routes", False),
+        "/legacy/checkout.php": ("_get_legacy_checkout", False),
+        "/legacy/checkout.php~": ("_get_legacy_checkout_source", False),
+        "/legacy/orders.asp": ("_get_legacy_orders", False),
+        "/legacy/orders.asp::$DATA": ("_get_legacy_orders_source", False),
+        "/legacy/cart.aspx": ("_get_legacy_cart", False),
+        "/legacy/secure.aspx": ("_get_legacy_secure", False),
     }
     GET_PREFIX_ROUTES = [
         ("/api/products/", "_get_product"),
@@ -133,6 +159,9 @@ class LabHandler(BaseHTTPRequestHandler):
         "/api/redeem": ("_redeem", True),
         "/api/coupon": ("_coupon", True),
         "/api/graphql": ("_graphql", True),
+        "/legacy/cart.aspx": ("_post_legacy_cart", True),
+        "/legacy/secure.aspx": ("_post_legacy_secure", True),
+        "/api/php-login": ("_php_login", True),
     }
     PATCH_ROUTES = {"/api/profile": ("_profile_patch", True)}
 
@@ -162,12 +191,12 @@ class LabHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         self._path = urlparse(self.path).path
-        if not self._dispatch(self.POST_ROUTES, self._json_body()):
+        if not self._dispatch(self.POST_ROUTES, self._post_data()):
             self._json(404, {"error": "not found"})
 
     def do_PATCH(self) -> None:  # noqa: N802
         self._path = urlparse(self.path).path
-        if not self._dispatch(self.PATCH_ROUTES, self._json_body()):
+        if not self._dispatch(self.PATCH_ROUTES, self._post_data()):
             self._json(404, {"error": "not found"})
 
     # --- GET route handlers -------------------------------------------------
@@ -274,6 +303,78 @@ class LabHandler(BaseHTTPRequestHandler):
             "text/html",
             {"Set-Cookie": 'profile=O:8:"stdClass":0:{}; Path=/'},
         )
+
+    def _get_pprof(self) -> None:
+        # VULNERABLE (fixture): Go net/http/pprof index left enabled
+        self._send(
+            200,
+            "<html><head><title>/debug/pprof/</title></head><body><h1>/debug/pprof/</h1>"
+            "<p>Types of profiles available:</p><ul><li><a href='goroutine?debug=1'>goroutine</a></li>"
+            "<li><a href='heap'>heap</a></li></ul></body></html>",
+            "text/html",
+        )
+
+    def _get_rails_routes(self) -> None:
+        # VULNERABLE (fixture): Rails development route inspector exposed
+        self._send(
+            200,
+            "<html><body><h1>Routes</h1><table><tr><th>Helper</th><th>HTTP Verb</th><th>Path</th>"
+            "<th>Controller#Action</th></tr><tr><td>root</td><td>GET</td><td>/</td><td>shop#index</td></tr></table></body></html>",
+            "text/html",
+        )
+
+    def _get_legacy_checkout(self) -> None:
+        self._send(200, "<html><body><h1>Legacy checkout</h1><form><input name='qty' value='1'></form></body></html>", "text/html")
+
+    def _get_legacy_checkout_source(self) -> None:
+        # VULNERABLE (fixture): editor backup of a PHP script served as plain text
+        self._send(
+            200,
+            "<?php\n// legacy checkout handler (fixture)\n$db = new PDO('sqlite:shop.db');\n$total = 0;\n?>",
+            "text/plain",
+        )
+
+    def _get_legacy_orders(self) -> None:
+        self._send(200, "<html><body><h1>Legacy orders</h1><p>Classic ASP order history</p></body></html>", "text/html")
+
+    def _get_legacy_orders_source(self) -> None:
+        # VULNERABLE (fixture): NTFS alternate data stream (::$DATA) leaks Classic ASP source
+        self._send(
+            200,
+            '<%@ Language=VBScript %>\n<%\nDim conn, rs\nSet conn = Server.CreateObject("ADODB.Connection")\n'
+            'Response.Write "orders"\n%>',
+            "text/plain",
+        )
+
+    def _get_legacy_cart(self) -> None:
+        self._send(200, CART_VIEWSTATE_PAGE, "text/html")
+
+    def _post_legacy_cart(self, body) -> None:
+        # VULNERABLE (fixture): tampered ViewState accepted because MAC validation is disabled
+        self._send(200, "<html><body><h1>Cart saved</h1><p>ViewState accepted.</p></body></html>", "text/html")
+
+    def _get_legacy_secure(self) -> None:
+        self._send(200, SECURE_VIEWSTATE_PAGE, "text/html")
+
+    def _post_legacy_secure(self, body) -> None:
+        # Safe control: MAC validation rejects any tampered ViewState
+        body = body if isinstance(body, dict) else {}
+        if str(body.get("__VIEWSTATE", "")) != SECURE_VIEWSTATE_VALUE:
+            self._send(500, "Validation of viewstate MAC failed.", "text/html")
+            return
+        self._send(200, "<html><body><h1>Secure cart saved</h1></body></html>", "text/html")
+
+    def _php_login(self, body) -> None:
+        if not isinstance(body, dict):
+            return self._json(400, {"error": "credentials required"})
+        username = body.get("username", "")
+        password = body.get("password", "")
+        if username != "alice":
+            return self._json(401, {"error": "No such user"})
+        if not _php_login_accepts(password, PHP_STORED_HASH):
+            return self._json(401, {"error": "Invalid password"})
+        # VULNERABLE (fixture): PHP 7 loose comparison lets bools, 0, arrays and magic hashes pass
+        self._json(200, {"ok": True, "user": username, "token": "token-alice"})
 
     # --- handlers ----------------------------------------------------------
 
@@ -461,9 +562,85 @@ class LabHandler(BaseHTTPRequestHandler):
         return self._json(200, {"data": {}})
 
 
+CART_VIEWSTATE_VALUE = "Y2FydC12aWV3c3RhdGUtdmFsdWUtZml4dHVyZQ=="
+CART_VIEWSTATE_PAGE = (
+    "<html><body><h1>Legacy cart</h1>"
+    "<form action='/legacy/cart.aspx' method='post'>"
+    f"<input type='hidden' name='__VIEWSTATE' value='{CART_VIEWSTATE_VALUE}'>"
+    "<input type='hidden' name='__VIEWSTATEGENERATOR' value='CA0B0334'>"
+    "<input type='hidden' name='csrf_token' value='lab'>"
+    "<input name='item' value='SKU-1'><button>Save</button></form></body></html>"
+)
+SECURE_VIEWSTATE_VALUE = "c2VjdXJlLXZpZXdzdGF0ZS12YWx1ZS1maXh0dXJl"
+SECURE_VIEWSTATE_PAGE = (
+    "<html><body><h1>Secure cart</h1>"
+    "<form action='/legacy/secure.aspx' method='post'>"
+    f"<input type='hidden' name='__VIEWSTATE' value='{SECURE_VIEWSTATE_VALUE}'>"
+    "<input type='hidden' name='csrf_token' value='lab'>"
+    "<input name='item' value='SKU-1'><button>Save</button></form></body></html>"
+)
+
+_PHP_NUMERIC_RE = re.compile(r"^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*$")
+
+
+def _php_truthy(value) -> bool:
+    if isinstance(value, str):
+        return value not in ("", "0")
+    return bool(value)
+
+
+def _php_numeric(value) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str) and _PHP_NUMERIC_RE.match(value):
+        return float(value)
+    return None
+
+
+def _php_loose_equal(a, b) -> bool:
+    """PHP 7 '==' semantics for the scalar/array cases that matter for type juggling."""
+    if isinstance(a, bool) or isinstance(b, bool) or a is None or b is None:
+        return _php_truthy(a) == _php_truthy(b)
+    if isinstance(a, list) or isinstance(b, list):
+        return isinstance(a, list) and isinstance(b, list) and a == b
+    left, right = _php_numeric(a), _php_numeric(b)
+    if left is not None and right is not None:
+        return left == right
+    if isinstance(a, (int, float)) or isinstance(b, (int, float)):
+        return (left if left is not None else 0.0) == (right if right is not None else 0.0)
+    return str(a) == str(b)
+
+
+def _php_md5(value) -> str:
+    if isinstance(value, bool):
+        text = "1" if value else ""
+    elif value is None:
+        text = ""
+    elif isinstance(value, (int, float)):
+        text = str(value)
+    elif isinstance(value, str):
+        text = value
+    else:
+        text = json.dumps(value)
+    return hashlib.md5(text.encode("utf-8", "replace")).hexdigest()
+
+
+PHP_STORED_HASH = hashlib.md5(b"240610708").hexdigest()
+
+
+def _php_login_accepts(password, stored_hash: str) -> bool:
+    # VULNERABLE (fixture): PHP 7 loose comparison plus strcmp() returning NULL for arrays
+    if isinstance(password, list):
+        return True
+    return _php_loose_equal(password, stored_hash) or _php_loose_equal(_php_md5(password), stored_hash)
+
+
 HOME_HTML = """<html><body>
 <h1>OmniLab Shop</h1>
 <form action="/search" method="get"><input name="q" value="keyboard"><button>Search</button></form>
+<form action="/api/php-login" method="post"><input type="hidden" name="csrf_token" value="lab"><input name="username" value="alice"><input name="password" type="password"><button>Legacy sign in</button></form>
 <ul>
 <li><a href="/search?q=keyboard">Keyboards</a></li>
 <li><a href="/dashboard">Dashboard</a></li>
@@ -478,6 +655,10 @@ HOME_HTML = """<html><body>
 <li><a href="/api/xslt?style=identity">XSLT preview</a></li>
 <li><a href="/api/asp-error?item=SKU-1">Legacy item</a></li>
 <li><a href="/api/legacy-session">Legacy session</a></li>
+<li><a href="/legacy/checkout.php">Legacy checkout</a></li>
+<li><a href="/legacy/orders.asp">Legacy orders</a></li>
+<li><a href="/legacy/cart.aspx">Legacy cart</a></li>
+<li><a href="/legacy/secure.aspx">Hardened cart</a></li>
 </ul></body></html>"""
 
 OPENAPI_SPEC = {

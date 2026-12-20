@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - Language-specific payload categories: `ssti.python`, `ssti.php`, `ssti.ruby`, `ssti.asp`, `ssti.java`, `ssti.js`, `xslt`, `php.type_juggling`, `deserialization.php`, `deserialization.python`, `deserialization.ruby`.
 - New checks: `stack_traces` (verbose errors for Python, PHP, Ruby, ASP.NET, Classic ASP, Java, Node.js), `xslt` (XSLT injection) and `deserialization` (serialized objects in cookies/responses), with lab routes, unit tests and golden eval cases.
 - Exposed-file checks for language artifacts (`web.config`, `Trace.axd`, `elmah.axd`, `global.asax`, Classic ASP backups, `composer.json`, `Gemfile`, `requirements.txt`) and `X-Powered-By`/`X-AspNet-Version`/`X-AspNetMvc-Version`/`X-Runtime` tech banner detection.
+- New checks in `ombh/scanner/frameworks.py`: `framework_debug` (Go pprof/expvar, Rails info, Laravel Ignition/Debugbar, Spring Actuator, Jolokia), `source_disclosure` (backup suffixes and NTFS ADS leaking PHP, Classic ASP, ASP.NET, Python, Ruby, JSP and Perl source), `viewstate` (ASP.NET ViewState MAC validation) and `type_juggling` (PHP loose-comparison login bypass via magic hashes, booleans, `0` and array parameters).
+- Security resource catalog (`ombh/resources.py`) of all 79 lists from [Hack-with-Github/Awesome-Hacking](https://github.com/Hack-with-Github/Awesome-Hacking) mapped to OmniBugHunter check areas, with the `ombh resources` CLI command (`--guide`, `--area`, `--category`, `--search`, `--json`) and `docs/RESOURCES.md`.
+- New OmniLab fixture routes (`/debug/pprof/`, `/rails/info/routes`, `/legacy/checkout.php~`, `/legacy/orders.asp::$DATA`, `/legacy/cart.aspx`, hardened `/legacy/secure.aspx`, `/api/php-login`), 6 golden eval cases (now 40) and a ViewState MAC negative control, plus `assets/ombh-frameworks.jpg`.
 
 ### Fixed
 
