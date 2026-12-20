@@ -3,18 +3,8 @@
 [![CI](https://github.com/PROxZONE/OmniBugHunter/actions/workflows/ci.yml/badge.svg)](https://github.com/PROxZONE/OmniBugHunter/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
-[![Tests](https://img.shields.io/badge/tests-119%20passing-brightgreen.svg)](#tests)
-[![Checks](https://img.shields.io/badge/deterministic%20checks-33-blueviolet.svg)](docs/CHECKS.md)
-[![Payloads](https://img.shields.io/badge/payload%20sets-30-ff69b4.svg)](#payload-library-payloadsallthethings)
-[![Providers](https://img.shields.io/badge/LLM%20providers-12-orange.svg)](#providers)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
-[![Security policy](https://img.shields.io/badge/security-policy-blue.svg)](SECURITY.md)
 
-![OmniBugHunter banner](assets/ombh-banner.jpg)
-
-![OmniBugHunter language and framework coverage](assets/ombh-frameworks.jpg)
-
-**A model-agnostic autonomous bug-hunting engine for authorized security testing.** Works with any LLM (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral, Together, xAI, Fireworks, local Ollama, or anything through LiteLLM), ships a real deterministic scanner with 33 checks, a scope-guarded HTTP engine, an AI tool-calling agent, structured AI triage, reports in Markdown / JSON / SARIF / HackerOne format, a golden eval set, and a curated security resource catalog from Awesome-Hacking.
+**A model-agnostic autonomous bug-hunting engine for authorized security testing.** Works with any LLM (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral, Together, xAI, Fireworks, local Ollama, or anything through LiteLLM), ships a real deterministic scanner with 16 checks, a scope-guarded HTTP engine, an AI tool-calling agent, structured AI triage, reports in Markdown / JSON / SARIF / HackerOne format, and a golden eval set.
 
 It is the next step up from prompt-only bundles like `Claude-BugHunter`: instead of instructions a model may ignore, the rules (scope, rate limits, request budget, tool approval, cost caps) are enforced in code, and every model call is traced with tokens, latency and cost.
 
@@ -27,35 +17,20 @@ It is the next step up from prompt-only bundles like `Claude-BugHunter`: instead
 | Area | Capability |
 |---|---|
 | **HTTP engine** | Scope guard (allowlist, exclusions, wildcard subdomains, SSRF/metadata block), token-bucket rate limit, request budget, timeouts, no auto-redirect across scope, evidence capture with header redaction |
-| **Checks (deterministic)** | `sqli` (error + time), `xss` (reflected), `ssti`, `cmdi` (time-based), `ssrf` (in-process canary), `open_redirect`, `idor` (two-identity BOLA), mass assignment, forced browsing, `jwt` (alg=none, weak HS256 secret, expired accepted), user enumeration, session fixation, missing rate limit, `business_logic` (price tampering, quantity tampering, unbounded quantity, currency swap, duplicate-key pollution, race conditions), `headers`, `cookies`, `cors`, `exposed_files`, `graphql`, `openapi`, `http_methods` (TRACE, dangerous verbs), `path_traversal` (LFI), `crlf_injection`, `host_header` (password-reset poisoning), `csrf`, `backup_files` (SQL dumps, backups, VCS metadata), `nosqli` (error-based), `xxe` (file + OOB canary), `framework_debug` (Go pprof/expvar, Rails info, Laravel Ignition/Debugbar, Spring Actuator, Jolokia), `source_disclosure` (PHP/ASP/ASP.NET/Python/Ruby/JSP/Perl backup suffixes and NTFS ADS), `viewstate` (ASP.NET ViewState MAC validation), `type_juggling` (PHP loose-comparison login bypass) — see [docs/CHECKS.md](docs/CHECKS.md) for the full checklist mapping |
+| **Checks (deterministic)** | `sqli` (error + time), `xss` (reflected), `ssti`, `cmdi` (time-based), `ssrf` (in-process canary), `open_redirect`, `idor` (two-identity BOLA), mass assignment, forced browsing, `jwt` (alg=none, weak HS256 secret, expired accepted), user enumeration, session fixation, missing rate limit, `business_logic` (price tampering, quantity tampering, unbounded quantity, currency swap, duplicate-key pollution, race conditions), `headers`, `cookies`, `cors`, `exposed_files`, `graphql`, `openapi` |
 | **Business logic** | Recipe-driven multi-step flows: price = 0 / negative / 0.01 / tiny / -100000, quantity = 0 / -1 / -100 / 1e9 / 0.5, currency swap, duplicate JSON keys, concurrent race tests (gift cards, coupons, redemptions) with a safe-flow control that must stay silent |
-| **AI layer** | Provider router with fallback chains, retries with backoff on 429/5xx, per-request max tokens, per-run cost cap, JSON-schema tool calling with argument validation, self-repair on tool errors (bounded repeated-call guard, per-check error isolation, context compaction), approval gate for active tools, full JSONL traces (prompts, tool calls, outputs, usage, cost) |
+| **AI layer** | Provider router with fallback chains, retries with backoff on 429/5xx, per-request max tokens, per-run cost cap, JSON-schema tool calling, approval gate for active tools, full JSONL traces (prompts, tool calls, outputs, usage, cost) |
 | **AI triage** | Strict structured output (`is_true_positive`, `confidence`, `severity`, `reason`, `reproduction_steps`, `remediation`), schema validation + one repair retry |
 | **Reporting** | Markdown report, JSON, SARIF 2.1.0, HackerOne-style submission, CVSS 3.1 scoring, CWE mapping, evidence redaction |
-| **Evals** | Golden set (40 cases + 3 negative controls) run against a bundled deliberately-vulnerable local fixture; precision / recall / F1, per-check latency, optional LLM triage metrics |
-| **Resources** | Curated catalog of 79 security lists from [Awesome-Hacking](https://github.com/Hack-with-Github/Awesome-Hacking) mapped to OmniBugHunter check areas (`ombh resources`, [docs/RESOURCES.md](docs/RESOURCES.md)) |
+| **Evals** | Golden set (28 cases + 2 negative controls) run against a bundled deliberately-vulnerable local fixture; precision / recall / F1, per-check latency, optional LLM triage metrics |
 | **Prompts** | Versioned prompt files (`ombh/prompts/planner.md`, `ombh/prompts/triage.md`) and model-agnostic playbooks (`ombh/prompts/playbooks/*.md`) |
-
-### Language and stack coverage
-
-| Ecosystem | Probes and checks |
-|---|---|
-| Python | `stack_traces` (Traceback, Django/Jinja2/Werkzeug), `ssti.python`, `deserialization.python` (pickle), `source_disclosure`, `exposed_files` |
-| PHP | `stack_traces`, `ssti.php`, `php.type_juggling`, `deserialization.php`, `source_disclosure`, `exposed_files`, `backup_files` |
-| Ruby | `stack_traces`, `ssti.ruby`, `deserialization.ruby` (Marshal/YAML), `framework_debug` (Rails), `source_disclosure` |
-| ASP.NET / Classic ASP | `stack_traces`, `viewstate` (MAC validation), `ssti.asp`, `deserialization.dotnet`, `source_disclosure` (`.aspx`, `.asp`, `::$DATA`), `exposed_files` (`web.config`, `Trace.axd`, `elmah.axd`, `global.asax`) |
-| Java | `stack_traces`, `ssti.java`, `deserialization.java` (`AC ED 00 05`), `framework_debug` (Spring Actuator, Jolokia), `source_disclosure` (JSP) |
-| Node.js / JavaScript | `stack_traces`, `ssti.js`, `deserialization.node` (node-serialize), `framework_debug` |
-| Go | `stack_traces` (panic/goroutine), `ssti.go` (text/template), `framework_debug` (pprof/expvar) |
-| Perl | `stack_traces` (`@INC`, `at ... line N`), `ssti.perl` (Template Toolkit/Mason), `source_disclosure` |
-| XSLT | `xslt` injection check and payload set |
 
 ### Compared with Claude-BugHunter
 
 | | Claude-BugHunter | OmniBugHunter |
 |---|---|---|
 | Works with | Claude Code only | Any LLM provider, with automatic fallback |
-| Scanning | Instructions/prompt skills | Working Python engine + 33 deterministic checks + language/framework-aware probes (Python, ASP.NET, XSLT, Classic ASP, PHP, Ruby, Java, Node.js, Go, Perl, Rails, Laravel, Spring) + business-logic flows + 30 payload sets curated from PayloadsAllTheThings + Awesome-Hacking resource catalog |
+| Scanning | Instructions/prompt skills | Working Python engine + 16 deterministic checks + business-logic flows |
 | Business logic | Methodology text | Executable price/quantity/currency/pollution/race tests with baseline comparison |
 | Safety controls | Guidance only | Enforced in code: authorization gate, URL allowlist, rate limit, request budget, tool approval, cost cap |
 | Evidence | Manual | Captured requests/responses, redacted, attached to findings |
@@ -96,19 +71,6 @@ python3 -m ombh hunt --scope scope.json --recipe recipe.example.json --active \
 ```
 
 `--yes-active` auto-approves active agent tools; without it the agent asks before every mutating request or check (and denies them in non-interactive shells).
-
-### Cross-shell launchers
-
-Run OmniBugHunter from any shell without activating a virtualenv (the launchers pick `.venv` if present, otherwise system Python):
-
-| Shell | Run | Install / setup |
-|---|---|---|
-| POSIX sh / bash / zsh | `scripts/ombh.sh --help` | `scripts/install.sh` |
-| PowerShell (Windows, macOS, Linux) | `./scripts/ombh.ps1 --help` | `./scripts/install.ps1` |
-| Windows cmd | `scripts\ombh.cmd --help` | `scripts\install.ps1` |
-| Any Python shell / REPL | `python -m ombh --help` | `pip install -e ".[dev]"` |
-
-All launchers forward arguments unchanged to `python -m ombh` and work from any working directory.
 
 ---
 
@@ -230,34 +192,10 @@ ombh hunt    --scope S [--recipe R] [--active] --model provider:model,... [--max
 ombh triage  --findings findings.json --model ...
 ombh report  --findings findings.json --format md|json|sarif|h1 --out file
 ombh eval    [--llm provider:model] [--out eval.json]
-ombh payloads [--category C] [--search Q] [--source PATH] [--json]
-ombh resources [--guide] [--area A] [--category C] [--search Q] [--json]
 ombh lab     [--port 8765]
 ```
 
 Run without installing: `python3 -m ombh <command>`.
-
-### Payload library (PayloadsAllTheThings)
-
-Bundled payload sets are curated from [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings) (MIT): `sqli.error`, `sqli.time`, `sqli.auth_bypass`, `xss`, `ssti`, `cmdi`, `path_traversal`, `ldap`, `nosql`, `crlf`, `open_redirect`, `ssrf`, `jwt.weak_secrets` and `cors.origins`, plus language-specific sets `ssti.python`, `ssti.php`, `ssti.ruby`, `ssti.asp`, `ssti.java`, `ssti.js`, `ssti.go`, `ssti.perl`, `xslt`, `php.type_juggling`, `deserialization.php`, `deserialization.python`, `deserialization.ruby`, `deserialization.java`, `deserialization.dotnet` and `deserialization.node`. If a local clone exists (sibling folder, `OMBH_PAYLOADS_DIR`, or `--source`), its Intruder wordlists are merged into the library automatically.
-
-```bash
-git clone --depth 1 https://github.com/swisskyrepo/PayloadsAllTheThings.git ../PayloadsAllTheThings
-python3 -m ombh payloads                       # categories, bundled/external counts
-python3 -m ombh payloads --category ldap       # print payloads
-python3 -m ombh payloads --search sleep        # substring search
-```
-
-### Security resource catalog (Awesome-Hacking)
-
-Every "awesome list" linked from [Hack-with-Github/Awesome-Hacking](https://github.com/Hack-with-Github/Awesome-Hacking) (79 lists across 18 categories) is bundled as reference data in `ombh/resources.py` and mapped to the OmniBugHunter check areas it supports — web, api, auth, injection, business, wordlists, discovery, labs, AI and more. The full catalog is in [docs/RESOURCES.md](docs/RESOURCES.md).
-
-```bash
-python3 -m ombh resources                       # all 79 lists
-python3 -m ombh resources --guide               # how each area maps to checks
-python3 -m ombh resources --area auth           # lists that feed auth checks
-python3 -m ombh resources --search "payloads"   # keyword search
-```
 
 ### Agent tools and approvals
 
@@ -265,28 +203,27 @@ python3 -m ombh resources --search "payloads"   # keyword search
 |---|---|---|
 | `list_endpoints` | safe | none |
 | `http_probe` | safe for GET/HEAD/OPTIONS, **active** for POST/PUT/PATCH | active calls require approval |
-| `list_checks` | safe | none |
 | `run_check` | active | requires approval |
-| `run_checks` | active | requires approval; one failing check does not stop the rest |
-| `search_payloads` | safe | none |
-| `list_findings` | safe | none |
 | `create_finding` | safe | none |
 | `finish` | safe | none |
 
-Tool arguments are validated against their schemas before execution, so a malformed call returns an actionable error the agent can correct on the next step. The same failing call is blocked after two attempts, unexpected router errors are recorded in the trace instead of crashing the run, and long conversations are compacted to stay within context. The agent has hard limits on steps (`--max-steps`) and spend (`--max-cost`); traces record every prompt, tool call, tool output and model usage in `--trace-dir`.
+The agent has hard limits on steps (`--max-steps`) and spend (`--max-cost`); traces record every prompt, tool call, tool output and model usage in `--trace-dir`.
 
 ---
 
 ## Evaluation
 
-`python3 evals/run_eval.py` starts the bundled OmniLab fixture (localhost only) and runs all active checks against it, scoring the output against `evals/golden.json` (40 expected findings + 3 negative controls).
+`python3 evals/run_eval.py` starts the bundled OmniLab fixture (localhost only) and runs all active checks against it, scoring the output against `evals/golden.json` (28 expected findings + 2 negative controls).
 
 Latest run on the repo:
 
 ```
-Eval: target=http://127.0.0.1:<port> active=True requests=1583 elapsed=20.34s
-Golden cases: 40  TP=40  FN=0  FP=0
+Eval: target=http://127.0.0.1:<port> active=True requests=176 elapsed=5.59s
+Golden cases: 28  TP=28  FN=0  FP=0
 Precision=1.000  Recall=1.000  F1=1.000  Controls passed=True
+Per check (findings / ms): graphql:1/10, openapi:1/11, auth:3/170, idor:2/54, jwt:4/21,
+business_logic:5/443, headers:6/3, cookies:1/42, cors:1/42, exposed_files:2/96,
+sqli:1/363, xss:2/105, ssti:1/236, cmdi:1/3193, open_redirect:1/109, ssrf:1/512
 ```
 
 With a provider key, add `--llm openai:gpt-4o-mini` to also run AI triage over every finding and report schema-valid rate, agreement with confirmed findings, calls, cost and latency per finding. AI triage output is additionally exercised by the test suite through a local mock provider.
@@ -298,7 +235,7 @@ With a provider key, add `--llm openai:gpt-4o-mini` to also run AI triage over e
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -t .    # 119 tests, ~35s, no network or API keys needed
+python3 -m unittest discover -s tests -t .    # 62 tests, ~13s, no network or API keys needed
 # or, with pytest:
 python3 -m pytest -q
 ```
@@ -326,22 +263,7 @@ ombh/
     auth.py              enumeration, rate limit, session fixation
     api.py               GraphQL introspection, OpenAPI analysis
     business.py          price/qty/currency/pollution/race engine
-    web.py               HTTP methods, LFI, CRLF, host header, CSRF, backups, NoSQL, XXE
-    advanced.py          LDAP injection, HTTP parameter pollution
-    languages.py         stack traces (Python/ASP.NET/Classic ASP/PHP/Ruby/Java/Node/Go/Perl), XSLT, deserialization (PHP/Python/Ruby/Java/.NET/Node)
-    frameworks.py        framework debug portals, backup source disclosure, ASP.NET ViewState MAC, PHP type juggling
     engine.py            orchestration, stats, trace
-  payloads.py            payload library (curated from PayloadsAllTheThings) + external corpus loader
-  resources.py           security resource catalog from Awesome-Hacking mapped to check areas
-scripts/
-  ombh.sh / ombh.ps1 / ombh.cmd   cross-shell launchers
-  install.sh / install.ps1        one-command setup
-assets/
-  ombh-banner.jpg        README banner
-  ombh-frameworks.jpg    language and framework coverage illustration
-docs/
-  CHECKS.md              check coverage matrix
-  RESOURCES.md           Awesome-Hacking resource catalog and area map
   ai/
     providers.py         provider router, fallback, retries, cost, traces
     prompts.py           versioned prompt loader
