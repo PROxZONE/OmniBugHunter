@@ -4,7 +4,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 
-**A model-agnostic autonomous bug-hunting engine for authorized security testing.** Works with any LLM (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral, Together, xAI, Fireworks, local Ollama, or anything through LiteLLM), ships a real deterministic scanner with 16 checks, a scope-guarded HTTP engine, an AI tool-calling agent, structured AI triage, reports in Markdown / JSON / SARIF / HackerOne format, and a golden eval set.
+![OmniBugHunter banner](assets/ombh-banner.jpg)
+
+**A model-agnostic autonomous bug-hunting engine for authorized security testing.** Works with any LLM (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral, Together, xAI, Fireworks, local Ollama, or anything through LiteLLM), ships a real deterministic scanner with 24 checks, a scope-guarded HTTP engine, an AI tool-calling agent, structured AI triage, reports in Markdown / JSON / SARIF / HackerOne format, and a golden eval set.
 
 It is the next step up from prompt-only bundles like `Claude-BugHunter`: instead of instructions a model may ignore, the rules (scope, rate limits, request budget, tool approval, cost caps) are enforced in code, and every model call is traced with tokens, latency and cost.
 
@@ -17,12 +19,12 @@ It is the next step up from prompt-only bundles like `Claude-BugHunter`: instead
 | Area | Capability |
 |---|---|
 | **HTTP engine** | Scope guard (allowlist, exclusions, wildcard subdomains, SSRF/metadata block), token-bucket rate limit, request budget, timeouts, no auto-redirect across scope, evidence capture with header redaction |
-| **Checks (deterministic)** | `sqli` (error + time), `xss` (reflected), `ssti`, `cmdi` (time-based), `ssrf` (in-process canary), `open_redirect`, `idor` (two-identity BOLA), mass assignment, forced browsing, `jwt` (alg=none, weak HS256 secret, expired accepted), user enumeration, session fixation, missing rate limit, `business_logic` (price tampering, quantity tampering, unbounded quantity, currency swap, duplicate-key pollution, race conditions), `headers`, `cookies`, `cors`, `exposed_files`, `graphql`, `openapi` |
+| **Checks (deterministic)** | `sqli` (error + time), `xss` (reflected), `ssti`, `cmdi` (time-based), `ssrf` (in-process canary), `open_redirect`, `idor` (two-identity BOLA), mass assignment, forced browsing, `jwt` (alg=none, weak HS256 secret, expired accepted), user enumeration, session fixation, missing rate limit, `business_logic` (price tampering, quantity tampering, unbounded quantity, currency swap, duplicate-key pollution, race conditions), `headers`, `cookies`, `cors`, `exposed_files`, `graphql`, `openapi`, `http_methods` (TRACE, dangerous verbs), `path_traversal` (LFI), `crlf_injection`, `host_header` (password-reset poisoning), `csrf`, `backup_files` (SQL dumps, backups, VCS metadata), `nosqli` (error-based), `xxe` (file + OOB canary) — see [docs/CHECKS.md](docs/CHECKS.md) for the full checklist mapping |
 | **Business logic** | Recipe-driven multi-step flows: price = 0 / negative / 0.01 / tiny / -100000, quantity = 0 / -1 / -100 / 1e9 / 0.5, currency swap, duplicate JSON keys, concurrent race tests (gift cards, coupons, redemptions) with a safe-flow control that must stay silent |
 | **AI layer** | Provider router with fallback chains, retries with backoff on 429/5xx, per-request max tokens, per-run cost cap, JSON-schema tool calling, approval gate for active tools, full JSONL traces (prompts, tool calls, outputs, usage, cost) |
 | **AI triage** | Strict structured output (`is_true_positive`, `confidence`, `severity`, `reason`, `reproduction_steps`, `remediation`), schema validation + one repair retry |
 | **Reporting** | Markdown report, JSON, SARIF 2.1.0, HackerOne-style submission, CVSS 3.1 scoring, CWE mapping, evidence redaction |
-| **Evals** | Golden set (28 cases + 2 negative controls) run against a bundled deliberately-vulnerable local fixture; precision / recall / F1, per-check latency, optional LLM triage metrics |
+| **Evals** | Golden set (29 cases + 2 negative controls) run against a bundled deliberately-vulnerable local fixture; precision / recall / F1, per-check latency, optional LLM triage metrics |
 | **Prompts** | Versioned prompt files (`ombh/prompts/planner.md`, `ombh/prompts/triage.md`) and model-agnostic playbooks (`ombh/prompts/playbooks/*.md`) |
 
 ### Compared with Claude-BugHunter
@@ -30,7 +32,7 @@ It is the next step up from prompt-only bundles like `Claude-BugHunter`: instead
 | | Claude-BugHunter | OmniBugHunter |
 |---|---|---|
 | Works with | Claude Code only | Any LLM provider, with automatic fallback |
-| Scanning | Instructions/prompt skills | Working Python engine + 16 deterministic checks + business-logic flows |
+| Scanning | Instructions/prompt skills | Working Python engine + 24 deterministic checks + business-logic flows |
 | Business logic | Methodology text | Executable price/quantity/currency/pollution/race tests with baseline comparison |
 | Safety controls | Guidance only | Enforced in code: authorization gate, URL allowlist, rate limit, request budget, tool approval, cost cap |
 | Evidence | Manual | Captured requests/responses, redacted, attached to findings |
@@ -213,13 +215,13 @@ The agent has hard limits on steps (`--max-steps`) and spend (`--max-cost`); tra
 
 ## Evaluation
 
-`python3 evals/run_eval.py` starts the bundled OmniLab fixture (localhost only) and runs all active checks against it, scoring the output against `evals/golden.json` (28 expected findings + 2 negative controls).
+`python3 evals/run_eval.py` starts the bundled OmniLab fixture (localhost only) and runs all active checks against it, scoring the output against `evals/golden.json` (29 expected findings + 2 negative controls).
 
 Latest run on the repo:
 
 ```
 Eval: target=http://127.0.0.1:<port> active=True requests=176 elapsed=5.59s
-Golden cases: 28  TP=28  FN=0  FP=0
+Golden cases: 29  TP=29  FN=0  FP=0
 Precision=1.000  Recall=1.000  F1=1.000  Controls passed=True
 Per check (findings / ms): graphql:1/10, openapi:1/11, auth:3/170, idor:2/54, jwt:4/21,
 business_logic:5/443, headers:6/3, cookies:1/42, cors:1/42, exposed_files:2/96,
@@ -235,7 +237,7 @@ With a provider key, add `--llm openai:gpt-4o-mini` to also run AI triage over e
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -t .    # 62 tests, ~13s, no network or API keys needed
+python3 -m unittest discover -s tests -t .    # 76 tests, ~15s, no network or API keys needed
 # or, with pytest:
 python3 -m pytest -q
 ```
@@ -263,7 +265,12 @@ ombh/
     auth.py              enumeration, rate limit, session fixation
     api.py               GraphQL introspection, OpenAPI analysis
     business.py          price/qty/currency/pollution/race engine
+    web.py               HTTP methods, LFI, CRLF, host header, CSRF, backups, NoSQL, XXE
     engine.py            orchestration, stats, trace
+assets/
+  ombh-banner.jpg        README banner
+docs/
+  CHECKS.md              check coverage matrix
   ai/
     providers.py         provider router, fallback, retries, cost, traces
     prompts.py           versioned prompt loader

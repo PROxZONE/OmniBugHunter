@@ -29,7 +29,8 @@
     { "id": "graphql-introspection", "check": "graphql", "bug_class": "api.graphql_introspection", "url_path": "/api/graphql", "min_severity": "low" },
     { "id": "openapi-business", "check": "openapi", "bug_class": "api.openapi_business_endpoints", "url_path": "/openapi.json", "min_severity": "low" },
     { "id": "openapi-exposed", "check": "exposed_files", "bug_class": "exposure.api_docs", "url_path": "/openapi.json", "min_severity": "info" },
-    { "id": "server-banner", "check": "headers", "bug_class": "misconfig.server_banner", "url_path": "/", "min_severity": "info", "exact_path": true }
+    { "id": "server-banner", "check": "headers", "bug_class": "misconfig.server_banner", "url_path": "/", "min_severity": "info", "exact_path": true },
+    { "id": "crlf-redirect", "check": "crlf_injection", "bug_class": "injection.crlf", "url_path": "/redirect", "param": "next", "min_severity": "high" }
   ],
   "controls": [
     { "id": "safe-quote-price", "description": "POST /api/quote recomputes price server-side and must not produce price or quantity tampering findings", "no_bug_class_prefix": "business_logic.", "url_path": "/api/quote" },

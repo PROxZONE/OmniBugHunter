@@ -7,7 +7,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - Scope guard requiring explicit authorization and a non-empty authorization note.
-- Deterministic scanner checks: SQLi, XSS, SSTI, command injection, SSRF canary, open redirect, IDOR, forced browsing, mass assignment, JWT, authentication and rate-limit checks, GraphQL/OpenAPI analysis, CORS, security headers, cookies and exposed files.
+- 24 deterministic scanner checks: SQLi, NoSQLi, XSS, SSTI, command injection, SSRF canary, open redirect, IDOR, forced browsing, mass assignment, JWT, authentication and rate-limit checks, GraphQL/OpenAPI analysis, CORS, security headers, cookies, exposed files, HTTP methods, path traversal, CRLF injection, host header injection, CSRF, backup files and XXE.
+- README banner image (`assets/ombh-banner.jpg`) and check coverage matrix (`docs/CHECKS.md`).
 - Recipe-driven business-logic engine for price, quantity, currency, parameter-pollution and race-condition tampering.
 - Provider-agnostic LLM layer (OpenAI, Anthropic, Gemini, OpenRouter, Groq, DeepSeek, Mistral, Together, xAI, Fireworks, Ollama, LiteLLM) with fallback chain, retries, cost tracking and traces.
 - Autonomous agent loop with typed tool schemas and an approval gate.

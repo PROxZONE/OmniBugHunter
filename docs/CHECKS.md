@@ -1,0 +1,55 @@
+# Check coverage
+
+OmniBugHunter runs 24 deterministic checks. Each check has a stable name (used with `--checks`), a bug class, a CWE and offline unit tests.
+
+## Built-in checks
+
+| Check | Bug class | Risk | CWE | What it detects |
+|---|---|---|---|---|
+| `sqli` | `injection.sqli` | active | CWE-89 | Error-based SQL injection and time-based blind SQLi |
+| `xss` | `injection.xss` | active | CWE-79 | Reflected XSS in query and form parameters |
+| `ssti` | `injection.ssti` | active | CWE-1336 | Server-side template injection with arithmetic probes |
+| `cmdi` | `injection.cmdi` | active | CWE-78 | Time-based OS command injection |
+| `ssrf` | `injection.ssrf` | active | CWE-918 | SSRF confirmed with an in-process loopback canary |
+| `open_redirect` | `redirect.open` | active | CWE-601 | Unvalidated redirects to external hosts |
+| `idor` | `access_control.idor` | active | CWE-639 | Two-identity BOLA / IDOR on object endpoints |
+| `jwt` | `auth.jwt` | safe | CWE-347 | `alg=none`, weak HS256 secrets, expired-token acceptance |
+| `auth` | `auth.*` | active | CWE-204, CWE-307, CWE-384 | User enumeration, missing rate limit, session fixation |
+| `business_logic` | `business_logic.*` | active | CWE-840 | Price/quantity tampering, negative/zero/huge values, currency swap, duplicate keys, race conditions |
+| `headers` | `misconfig.headers` | safe | CWE-693 | Missing CSP, HSTS, X-Frame-Options, XCTO, Referrer-Policy, clickjacking |
+| `cookies` | `misconfig.cookie` | safe | CWE-614, CWE-1004 | Missing Secure/HttpOnly/SameSite flags |
+| `cors` | `misconfig.cors` | active | CWE-942 | Reflected origins and credentialed CORS misconfigurations |
+| `exposed_files` | `exposure.*` | safe | CWE-538, CWE-527 | `.env`, `.git/HEAD`, backups, configs and sensitive paths |
+| `graphql` | `api.graphql` | active | CWE-200 | Introspection enabled, field suggestion leaks |
+| `openapi` | `api.openapi` | safe | CWE-200 | Exposed OpenAPI/Swagger specifications |
+| `http_methods` | `misconfig.trace_enabled`, `misconfig.dangerous_methods` | active | CWE-693, CWE-650 | HTTP TRACE (XST) and advertised PUT/DELETE/PATCH/CONNECT |
+| `path_traversal` | `injection.path_traversal` | active | CWE-22 | LFI / path traversal on file-like parameters (`/etc/passwd`, `win.ini`) |
+| `crlf_injection` | `injection.crlf` | active | CWE-93 | Response header injection via CRLF in parameters |
+| `host_header` | `misconfig.host_header_injection` | active | CWE-644 | `Host` / `X-Forwarded-Host` / `Forwarded` reflection (reset poisoning) |
+| `csrf` | `csrf.missing_token` | safe | CWE-352 | POST forms without CSRF/XSRF/token fields |
+| `backup_files` | `exposure.backup_file` | safe | CWE-530, CWE-538, CWE-527 | SQL dumps, `.bak`, `.zip`, `web.config`, `composer.json`, `package.json`, `.git/config`, `Dockerfile`, `.svn/entries` |
+| `nosqli` | `injection.nosql` | active | CWE-943 | Error-based NoSQL injection (`$ne`, `$gt`, operator payloads) |
+| `xxe` | `injection.xxe` | active | CWE-611 | XML external entity file disclosure and OOB canary on recipe endpoints |
+
+## Mapping to common bug-class checklists
+
+| Checklist category | Covered by |
+|---|---|
+| Injection (SQLi, NoSQLi, XSS, SSTI, CMDi, CRLF, XXE, LFI/path traversal) | `sqli`, `nosqli`, `xss`, `ssti`, `cmdi`, `crlf_injection`, `xxe`, `path_traversal` |
+| Authentication and session (enumeration, rate limit, session fixation, JWT) | `auth`, `jwt`, `cookies` |
+| Access control (IDOR/BOLA, forced browsing, mass assignment) | `idor`, `exposed_files`, `business_logic` |
+| Business logic (price, quantity, currency, pollution, race conditions) | `business_logic` |
+| Client-side (XSS, CSRF, clickjacking, CORS) | `xss`, `csrf`, `headers`, `cors` |
+| Configuration and exposure (headers, cookies, methods, host header, backups, API specs) | `headers`, `cookies`, `http_methods`, `host_header`, `backup_files`, `exposed_files`, `openapi`, `graphql` |
+| SSRF and redirects | `ssrf`, `open_redirect` |
+
+## Manual and recipe-driven flows
+
+Bug classes that need credentials, multi-step business flows, mobile apps, cloud accounts or DNS control are handled through:
+
+- `scope.json` authorization and target definitions,
+- `recipe.json` login, object IDs, price/quantity endpoints and XML endpoints (`xxe.endpoints`),
+- the AI agent playbooks in `ombh/prompts/playbooks/` for manual verification,
+- `ombh lab` for safe local validation.
+
+Checks are passive by default; active probes run only with `--active` and still respect the scope guard, exclusions, rate limit and request budget.

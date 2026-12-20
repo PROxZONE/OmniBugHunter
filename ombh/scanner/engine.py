@@ -13,7 +13,7 @@ from ..http import HttpClient
 from ..models import Finding
 from ..scope import BudgetExceeded, ScopeGuard, ScopePolicy
 from ..store import FindingsStore
-from . import api, auth, authz, business, headers, injection, redirect  # noqa: F401  (register checks)
+from . import api, auth, authz, business, headers, injection, redirect, web  # noqa: F401  (register checks)
 from .base import ScanContext, all_check_names, get_checks
 from .discovery import discover
 
