@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import html
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlencode, urljoin, urlparse, urlunparse
 
+from .. import payloads as payload_lib
 from ..models import Finding
 from .base import Check, DiscoveredEndpoint, ScanContext, register
 from .scan_utils import collect_targets, query_params
@@ -15,15 +17,11 @@ TRAVERSAL_PARAM_HINTS = (
     "file", "path", "page", "template", "doc", "download", "image", "img",
     "name", "dir", "folder", "lang", "view", "include", "resource", "attachment",
 )
-TRAVERSAL_PAYLOADS = [
-    "../../../../../../etc/passwd",
-    "..%2f..%2f..%2f..%2f..%2fetc%2fpasswd",
-    "....//....//....//....//etc/passwd",
-    "..\\..\\..\\..\\windows\\win.ini",
-]
+TRAVERSAL_PAYLOADS = payload_lib.get_payloads("path_traversal", limit=9)
 PASSWD_MARKERS = ("root:x:0:0:", "root:*:0:0:", "daemon:x:1:1:")
 WIN_INI_MARKERS = ("[extensions]", "[fonts]")
-CRLF_PAYLOAD = "\r\nX-Ombh-Injected: ombh-crlf-yes"
+CRLF_PAYLOADS = payload_lib.get_payloads("crlf", limit=5)
+CRLF_PAYLOAD = CRLF_PAYLOADS[0]
 CRLF_MARKER = "ombh-crlf-yes"
 EVIL_HOST = "evil.ombh.invalid"
 DANGEROUS_METHODS = ("PUT", "DELETE", "PATCH", "CONNECT")
@@ -48,7 +46,7 @@ NOSQL_ERROR_SIGNATURES = [
     "mongoerror", "mongodb", "bson", "casterror", "e11000", "json parse error",
     "$where", "unknown top level operator", "invalid operator", "bad query",
 ]
-NOSQL_PAYLOADS = ["'", '{"$ne": ""}', "[$ne]=1", "' || '1'=='1", '{"$gt": ""}']
+NOSQL_PAYLOADS = payload_lib.get_payloads("nosql", limit=8)
 CSRF_FIELD_HINTS = ("csrf", "xsrf", "token", "authenticity", "_token", "requestverificationtoken")
 XXE_MARKERS = ("root:x:0:0:", "root:*:0:0:", "daemon:x:1:1:")
 
@@ -188,27 +186,32 @@ class CrlfInjectionCheck(Check):
                 baseline = _probe_param(ctx, ep, param, "ombh1")
                 if baseline.status == 0:
                     continue
-                resp = _probe_param(ctx, ep, param, CRLF_PAYLOAD)
-                injected_header = resp.header("x-ombh-injected")
-                if CRLF_MARKER in injected_header:
-                    findings.append(
-                        Finding(
-                            title=f"CRLF / HTTP header injection in parameter '{param}'",
-                            bug_class=self.bug_class,
-                            severity="high",
-                            url=ep.url,
-                            method=ep.method,
-                            parameter=param,
-                            confidence="confirmed",
-                            description=f"CRLF sequence in '{param}' injected a new response header (X-Ombh-Injected).",
-                            impact="Response splitting, cache poisoning, XSS and session fixation.",
-                            remediation="Reject control characters in inputs used in headers and use framework header APIs.",
-                            cwe="CWE-93",
-                            cvss_vector="CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
-                            evidence=[baseline.evidence("baseline"), resp.evidence("CRLF payload")],
-                            tags=["crlf", "injection"],
+                hit = False
+                for payload in CRLF_PAYLOADS:
+                    resp = _probe_param(ctx, ep, param, payload)
+                    injected_header = resp.header("x-ombh-injected")
+                    if CRLF_MARKER in injected_header:
+                        findings.append(
+                            Finding(
+                                title=f"CRLF / HTTP header injection in parameter '{param}'",
+                                bug_class=self.bug_class,
+                                severity="high",
+                                url=ep.url,
+                                method=ep.method,
+                                parameter=param,
+                                confidence="confirmed",
+                                description=f"CRLF sequence in '{param}' injected a new response header (X-Ombh-Injected).",
+                                impact="Response splitting, cache poisoning, XSS and session fixation.",
+                                remediation="Reject control characters in inputs used in headers and use framework header APIs.",
+                                cwe="CWE-93",
+                                cvss_vector="CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+                                evidence=[baseline.evidence("baseline"), resp.evidence(f"CRLF payload: {payload!r}")],
+                                tags=["crlf", "injection"],
+                            )
                         )
-                    )
+                        hit = True
+                        break
+                if hit:
                     break
         return findings
 
@@ -342,8 +345,10 @@ class BackupFilesCheck(Check):
         return findings
 
 
-def _nosql_error(body: str) -> bool:
-    low = body.lower()
+def _nosql_error(body: str, payload: str = "") -> bool:
+    low = html.unescape(body).lower()
+    if payload:
+        low = low.replace(html.unescape(payload).lower(), "")
     return any(sig in low for sig in NOSQL_ERROR_SIGNATURES)
 
 
@@ -365,7 +370,7 @@ class NoSqlInjectionCheck(Check):
                     continue
                 for payload in NOSQL_PAYLOADS:
                     resp = _probe_param(ctx, ep, param, payload)
-                    if _nosql_error(resp.body):
+                    if _nosql_error(resp.body, payload):
                         findings.append(
                             Finding(
                                 title=f"NoSQL injection (error-based) in parameter '{param}'",

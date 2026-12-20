@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import html
 import json
 import re
 import sqlite3
@@ -113,6 +114,8 @@ class LabHandler(BaseHTTPRequestHandler):
         "/api/fetch": ("_get_fetch", True),
         "/api/template": ("_get_template", True),
         "/api/ping": ("_get_ping", True),
+        "/api/ldap-auth": ("_get_ldap_auth", True),
+        "/api/echo": ("_get_echo", True),
         "/api/jwt/me": ("_jwt_me", False),
     }
     GET_PREFIX_ROUTES = [
@@ -223,6 +226,20 @@ class LabHandler(BaseHTTPRequestHandler):
 
     def _get_ping(self, qs: dict) -> None:
         self._ping((qs.get("host") or [""])[0])
+
+    def _get_ldap_auth(self, qs: dict) -> None:
+        # VULNERABLE: user input concatenated into an LDAP search filter
+        user = (qs.get("user") or [""])[0]
+        if any(ch in user for ch in "()*\\"):
+            self._json(500, {"error": "LDAP error: bad search filter"})
+            return
+        self._json(401, {"error": "invalid credentials"})
+
+    def _get_echo(self, qs: dict) -> None:
+        # VULNERABLE: duplicate query parameters resolve to the last occurrence
+        parsed = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+        value = (parsed.get("q") or [""])[-1]
+        self._send(200, f"<html><body>Echo: {html.escape(value)}</body></html>", "text/html")
 
     # --- handlers ----------------------------------------------------------
 
@@ -422,6 +439,8 @@ HOME_HTML = """<html><body>
 <li><a href="/api/template?name=world">Greeting</a></li>
 <li><a href="/api/fetch?url=https://example.com">Preview</a></li>
 <li><a href="/api/ping?host=127.0.0.1">Ping</a></li>
+<li><a href="/api/ldap-auth?user=alice">Account lookup</a></li>
+<li><a href="/api/echo?q=hello">Echo</a></li>
 </ul></body></html>"""
 
 OPENAPI_SPEC = {

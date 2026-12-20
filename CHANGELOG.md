@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Payload library (`ombh/payloads.py`) curated from [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings) (MIT) across 14 categories, with optional merge of a local PayloadsAllTheThings clone (`OMBH_PAYLOADS_DIR`, sibling checkout or `--source`).
+- `ombh payloads` CLI command to list categories, print a payload set, search payloads and emit JSON.
+- New checks: `ldap` (error-based LDAP injection, CWE-90) and `hpp` (HTTP parameter pollution, CWE-235), plus lab routes and golden eval cases for both.
+- Repository-wide payload upgrades: SQLi error/auth-bypass, SSTI, CMDi, path traversal, NoSQL, CRLF, JWT weak secrets and CORS origin probes now draw from the payload library.
+
+### Fixed
+
+- Reduced false positives: SQL error fallback requires a literal "syntax error"; reflected payload text no longer matches NoSQL error signatures.
+
 ## [1.0.0] - 2026-12-20
 
 ### Added

@@ -6,7 +6,7 @@
 
 ![OmniBugHunter banner](assets/ombh-banner.jpg)
 
-**A model-agnostic autonomous bug-hunting engine for authorized security testing.** Works with any LLM (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral, Together, xAI, Fireworks, local Ollama, or anything through LiteLLM), ships a real deterministic scanner with 24 checks, a scope-guarded HTTP engine, an AI tool-calling agent, structured AI triage, reports in Markdown / JSON / SARIF / HackerOne format, and a golden eval set.
+**A model-agnostic autonomous bug-hunting engine for authorized security testing.** Works with any LLM (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral, Together, xAI, Fireworks, local Ollama, or anything through LiteLLM), ships a real deterministic scanner with 26 checks, a scope-guarded HTTP engine, an AI tool-calling agent, structured AI triage, reports in Markdown / JSON / SARIF / HackerOne format, and a golden eval set.
 
 It is the next step up from prompt-only bundles like `Claude-BugHunter`: instead of instructions a model may ignore, the rules (scope, rate limits, request budget, tool approval, cost caps) are enforced in code, and every model call is traced with tokens, latency and cost.
 
@@ -24,7 +24,7 @@ It is the next step up from prompt-only bundles like `Claude-BugHunter`: instead
 | **AI layer** | Provider router with fallback chains, retries with backoff on 429/5xx, per-request max tokens, per-run cost cap, JSON-schema tool calling, approval gate for active tools, full JSONL traces (prompts, tool calls, outputs, usage, cost) |
 | **AI triage** | Strict structured output (`is_true_positive`, `confidence`, `severity`, `reason`, `reproduction_steps`, `remediation`), schema validation + one repair retry |
 | **Reporting** | Markdown report, JSON, SARIF 2.1.0, HackerOne-style submission, CVSS 3.1 scoring, CWE mapping, evidence redaction |
-| **Evals** | Golden set (29 cases + 2 negative controls) run against a bundled deliberately-vulnerable local fixture; precision / recall / F1, per-check latency, optional LLM triage metrics |
+| **Evals** | Golden set (31 cases + 2 negative controls) run against a bundled deliberately-vulnerable local fixture; precision / recall / F1, per-check latency, optional LLM triage metrics |
 | **Prompts** | Versioned prompt files (`ombh/prompts/planner.md`, `ombh/prompts/triage.md`) and model-agnostic playbooks (`ombh/prompts/playbooks/*.md`) |
 
 ### Compared with Claude-BugHunter
@@ -32,7 +32,7 @@ It is the next step up from prompt-only bundles like `Claude-BugHunter`: instead
 | | Claude-BugHunter | OmniBugHunter |
 |---|---|---|
 | Works with | Claude Code only | Any LLM provider, with automatic fallback |
-| Scanning | Instructions/prompt skills | Working Python engine + 24 deterministic checks + business-logic flows |
+| Scanning | Instructions/prompt skills | Working Python engine + 26 deterministic checks + business-logic flows + payload library curated from PayloadsAllTheThings |
 | Business logic | Methodology text | Executable price/quantity/currency/pollution/race tests with baseline comparison |
 | Safety controls | Guidance only | Enforced in code: authorization gate, URL allowlist, rate limit, request budget, tool approval, cost cap |
 | Evidence | Manual | Captured requests/responses, redacted, attached to findings |
@@ -207,10 +207,22 @@ ombh hunt    --scope S [--recipe R] [--active] --model provider:model,... [--max
 ombh triage  --findings findings.json --model ...
 ombh report  --findings findings.json --format md|json|sarif|h1 --out file
 ombh eval    [--llm provider:model] [--out eval.json]
+ombh payloads [--category C] [--search Q] [--source PATH] [--json]
 ombh lab     [--port 8765]
 ```
 
 Run without installing: `python3 -m ombh <command>`.
+
+### Payload library (PayloadsAllTheThings)
+
+Bundled payload sets are curated from [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings) (MIT): `sqli.error`, `sqli.time`, `sqli.auth_bypass`, `xss`, `ssti`, `cmdi`, `path_traversal`, `ldap`, `nosql`, `crlf`, `open_redirect`, `ssrf`, `jwt.weak_secrets` and `cors.origins`. If a local clone exists (sibling folder, `OMBH_PAYLOADS_DIR`, or `--source`), its Intruder wordlists are merged into the library automatically.
+
+```bash
+git clone --depth 1 https://github.com/swisskyrepo/PayloadsAllTheThings.git ../PayloadsAllTheThings
+python3 -m ombh payloads                       # categories, bundled/external counts
+python3 -m ombh payloads --category ldap       # print payloads
+python3 -m ombh payloads --search sleep        # substring search
+```
 
 ### Agent tools and approvals
 
@@ -228,17 +240,18 @@ The agent has hard limits on steps (`--max-steps`) and spend (`--max-cost`); tra
 
 ## Evaluation
 
-`python3 evals/run_eval.py` starts the bundled OmniLab fixture (localhost only) and runs all active checks against it, scoring the output against `evals/golden.json` (29 expected findings + 2 negative controls).
+`python3 evals/run_eval.py` starts the bundled OmniLab fixture (localhost only) and runs all active checks against it, scoring the output against `evals/golden.json` (31 expected findings + 2 negative controls).
 
 Latest run on the repo:
 
 ```
-Eval: target=http://127.0.0.1:<port> active=True requests=176 elapsed=5.59s
-Golden cases: 29  TP=29  FN=0  FP=0
+Eval: target=http://127.0.0.1:<port> active=True requests=519 elapsed=9.10s
+Golden cases: 31  TP=31  FN=0  FP=0
 Precision=1.000  Recall=1.000  F1=1.000  Controls passed=True
-Per check (findings / ms): graphql:1/10, openapi:1/11, auth:3/170, idor:2/54, jwt:4/21,
-business_logic:5/443, headers:6/3, cookies:1/42, cors:1/42, exposed_files:2/96,
-sqli:1/363, xss:2/105, ssti:1/236, cmdi:1/3193, open_redirect:1/109, ssrf:1/512
+Per check (findings / ms): ldap:1/595, hpp:1/118, graphql:1/10, openapi:1/10, auth:3/169,
+idor:2/52, jwt:4/21, business_logic:5/442, headers:6/1, cookies:1/42, cors:1/263,
+exposed_files:2/96, sqli:1/910, xss:2/149, ssti:1/718, cmdi:1/3393, open_redirect:1/71,
+ssrf:1/512, path_traversal:0/105, crlf_injection:1/401, nosqli:0/666
 ```
 
 With a provider key, add `--llm openai:gpt-4o-mini` to also run AI triage over every finding and report schema-valid rate, agreement with confirmed findings, calls, cost and latency per finding. AI triage output is additionally exercised by the test suite through a local mock provider.
@@ -250,7 +263,7 @@ With a provider key, add `--llm openai:gpt-4o-mini` to also run AI triage over e
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -t .    # 80 tests, ~15s, no network or API keys needed
+python3 -m unittest discover -s tests -t .    # 93 tests, ~18s, no network or API keys needed
 # or, with pytest:
 python3 -m pytest -q
 ```
@@ -279,7 +292,9 @@ ombh/
     api.py               GraphQL introspection, OpenAPI analysis
     business.py          price/qty/currency/pollution/race engine
     web.py               HTTP methods, LFI, CRLF, host header, CSRF, backups, NoSQL, XXE
+    advanced.py          LDAP injection, HTTP parameter pollution
     engine.py            orchestration, stats, trace
+  payloads.py            payload library (curated from PayloadsAllTheThings) + external corpus loader
 scripts/
   ombh.sh / ombh.ps1 / ombh.cmd   cross-shell launchers
   install.sh / install.ps1        one-command setup

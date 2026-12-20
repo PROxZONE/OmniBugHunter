@@ -1,6 +1,6 @@
 # Check coverage
 
-OmniBugHunter runs 24 deterministic checks. Each check has a stable name (used with `--checks`), a bug class, a CWE and offline unit tests.
+OmniBugHunter runs 26 deterministic checks. Each check has a stable name (used with `--checks`), a bug class, a CWE and offline unit tests.
 
 ## Built-in checks
 
@@ -30,12 +30,25 @@ OmniBugHunter runs 24 deterministic checks. Each check has a stable name (used w
 | `backup_files` | `exposure.backup_file` | safe | CWE-530, CWE-538, CWE-527 | SQL dumps, `.bak`, `.zip`, `web.config`, `composer.json`, `package.json`, `.git/config`, `Dockerfile`, `.svn/entries` |
 | `nosqli` | `injection.nosql` | active | CWE-943 | Error-based NoSQL injection (`$ne`, `$gt`, operator payloads) |
 | `xxe` | `injection.xxe` | active | CWE-611 | XML external entity file disclosure and OOB canary on recipe endpoints |
+| `ldap` | `injection.ldap` | active | CWE-90 | Error-based LDAP injection in query/form parameters |
+| `hpp` | `injection.http_parameter_pollution` | active | CWE-235 | HTTP parameter pollution: duplicate parameters change the server-side value |
+
+## Payload library
+
+The built-in payload sets are curated from [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings) (MIT) and cover SQLi (error, time, auth bypass), XSS, SSTI, command injection, path traversal/LFI, LDAP, NoSQL, CRLF, open redirect, SSRF, JWT weak secrets and CORS origin probes. `ombh payloads` lists categories and counts, `--search` queries payloads, and `--category` prints a set.
+
+To extend probes with the full wordlists, clone the corpus next to the repo (or set `OMBH_PAYLOADS_DIR` / pass `--source`):
+
+```bash
+git clone --depth 1 https://github.com/swisskyrepo/PayloadsAllTheThings.git ../PayloadsAllTheThings
+python3 -m ombh payloads --category sqli.error --limit 20
+```
 
 ## Mapping to common bug-class checklists
 
 | Checklist category | Covered by |
 |---|---|
-| Injection (SQLi, NoSQLi, XSS, SSTI, CMDi, CRLF, XXE, LFI/path traversal) | `sqli`, `nosqli`, `xss`, `ssti`, `cmdi`, `crlf_injection`, `xxe`, `path_traversal` |
+| Injection (SQLi, NoSQLi, XSS, SSTI, CMDi, CRLF, XXE, LFI/path traversal, LDAP, HPP) | `sqli`, `nosqli`, `xss`, `ssti`, `cmdi`, `crlf_injection`, `xxe`, `path_traversal`, `ldap`, `hpp` |
 | Authentication and session (enumeration, rate limit, session fixation, JWT) | `auth`, `jwt`, `cookies` |
 | Access control (IDOR/BOLA, forced browsing, mass assignment) | `idor`, `exposed_files`, `business_logic` |
 | Business logic (price, quantity, currency, pollution, race conditions) | `business_logic` |

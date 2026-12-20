@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urljoin, urlparse
 
+from .. import payloads as payload_lib
 from ..models import Finding
 from .base import Check, ScanContext, register
 
@@ -155,15 +156,22 @@ class CorsCheck(Check):
     description = "CORS reflects arbitrary origins with credentials"
 
     def run(self, ctx: ScanContext) -> list[Finding]:
-        evil = "https://evil.ombh.invalid"
+        host = urlparse(ctx.base_url).hostname or ""
+        origins = payload_lib.get_payloads("cors.origins", limit=4)
+        if host:
+            origins += [f"https://{host}.evil.ombh.invalid", f"https://evil.ombh.invalid.{host}"]
         urls = [ctx.base_url] + [p for p in ctx.discovery.pages[:10] if p != ctx.base_url]
         findings = []
         for url in urls[:8]:
-            resp = ctx.client.get(url, headers={"Origin": evil})
-            acao = resp.header("access-control-allow-origin")
-            acac = resp.header("access-control-allow-credentials")
-            if acao in ("*", evil) or acao == evil:
-                if acao == "*" and acac.lower() != "true":
+            for origin in origins:
+                resp = ctx.client.get(url, headers={"Origin": origin})
+                acao = resp.header("access-control-allow-origin")
+                acac = resp.header("access-control-allow-credentials")
+                reflected = acao == origin
+                wildcard = acao == "*"
+                if not reflected and not wildcard:
+                    continue
+                if wildcard and acac.lower() != "true":
                     continue
                 findings.append(
                     Finding(
@@ -174,7 +182,7 @@ class CorsCheck(Check):
                         parameter="Origin",
                         confidence="confirmed",
                         description=(
-                            f"Response reflected/trusted Origin {evil} with "
+                            f"Response reflected/trusted Origin {origin} with "
                             f"Access-Control-Allow-Origin: {acao} and "
                             f"Access-Control-Allow-Credentials: {acac or '(absent)'}."
                         ),
@@ -185,6 +193,7 @@ class CorsCheck(Check):
                         evidence=[resp.evidence()],
                     )
                 )
+                break
         return findings
 
 

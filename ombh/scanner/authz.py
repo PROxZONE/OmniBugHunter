@@ -9,13 +9,11 @@ import json
 import time
 from typing import Any
 
+from .. import payloads as payload_lib
 from ..models import Finding, redact_text
 from .base import Check, ScanContext, register
 
-WEAK_JWT_SECRETS = [
-    "secret", "password", "123456", "changeme", "jwtsecret", "your-256-bit-secret",
-    "supersecret", "mysecret", "key", "test", "admin", "token", "qwerty", "letmein",
-]
+WEAK_JWT_SECRETS = payload_lib.get_payloads("jwt.weak_secrets", limit=None)
 MASS_ASSIGN_FIELDS = {
     "is_admin": [True, 1, "true"],
     "admin": [True, 1],

@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from . import payloads as payload_lib
 from .ai.providers import LLMError, ModelRouter, list_providers
 from .ai.triage import triage_findings
 from .evals import format_eval_summary, run_eval
@@ -203,6 +204,49 @@ def cmd_eval(args) -> int:
     return 0 if (s["false_negatives"] == 0 and s["controls_passed"] and s["precision"] >= 0.95) else 1
 
 
+def cmd_payloads(args) -> int:
+    ext_dir = Path(args.source).expanduser() if args.source else payload_lib.default_external_dir()
+    if args.source and not payload_lib.is_patr_root(ext_dir):
+        print(f"not a PayloadsAllTheThings checkout: {args.source}", file=sys.stderr)
+        return 2
+    if args.category:
+        try:
+            items = payload_lib.get_payloads(args.category, limit=args.limit or None, external_dir=ext_dir)
+        except KeyError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        if args.json:
+            print(json.dumps({"category": args.category, "count": len(items), "payloads": items}, indent=2))
+        else:
+            for item in items:
+                print(item)
+        return 0
+    if args.search:
+        hits = payload_lib.search(args.search, external_dir=ext_dir)
+        if args.json:
+            print(json.dumps({"query": args.search, "hits": hits}, indent=2))
+        else:
+            for key, items in hits.items():
+                print(f"== {key} ({len(items)})")
+                for item in items:
+                    print(item)
+            if not hits:
+                print("no payloads match")
+        return 0
+    stats = payload_lib.corpus_stats(ext_dir)
+    if args.json:
+        print(json.dumps({"external_dir": str(ext_dir) if ext_dir else None, "categories": stats}, indent=2))
+        return 0
+    print(f"external corpus: {ext_dir if ext_dir else 'not found (set OMBH_PAYLOADS_DIR or pass --source)'}")
+    print(f"{'category':18} {'bundled':>8} {'external':>9} {'total':>7}  title")
+    for key, st in stats.items():
+        cat = payload_lib.category(key)
+        print(f"{key:18} {st['bundled']:>8} {st['external']:>9} {st['total']:>7}  {cat.title if cat else ''}")
+    print(f"\ntotal payloads: {sum(int(st['total']) for st in stats.values())} in {len(stats)} categories "
+          f"• source: {payload_lib.PATR_URL}")
+    return 0
+
+
 def cmd_lab(args) -> int:
     run_lab(args.host, args.port)
     return 0
@@ -276,6 +320,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="", help="write JSON report")
     p.add_argument("--quiet", action="store_true")
     p.set_defaults(func=cmd_eval)
+
+    p = sub.add_parser("payloads", help="list or search the payload library (bundled from PayloadsAllTheThings + optional local clone)")
+    p.add_argument("--category", "-c", default="", help="payload category, e.g. sqli.error, ssti, ldap")
+    p.add_argument("--search", "-s", default="", help="substring search across all payload categories")
+    p.add_argument("--limit", type=int, default=0, help="max payloads to print for --category (0 = all)")
+    p.add_argument("--source", default="", help="path to a local PayloadsAllTheThings checkout (default: auto-detect / OMBH_PAYLOADS_DIR)")
+    p.add_argument("--json", action="store_true", help="emit JSON")
+    p.set_defaults(func=cmd_payloads)
 
     p = sub.add_parser("lab", help="run the deliberately vulnerable OmniLab fixture on 127.0.0.1")
     p.add_argument("--host", default="127.0.0.1")

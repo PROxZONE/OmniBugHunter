@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from .. import payloads as payload_lib
 from ..models import Finding
 from .base import Check, DiscoveredEndpoint, ScanContext, register
 from .scan_utils import collect_targets, query_params
@@ -27,17 +28,17 @@ SQL_ERROR_SIGNATURES = [
     "unclosed quotation mark",
 ]
 
-SQL_ERROR_PAYLOADS = ["'", '"', "')", "'\""]
+SQL_ERROR_PAYLOADS = payload_lib.get_payloads("sqli.error", limit=10)
 SQL_TIME_PAYLOADS = [
     ("' AND SLEEP(3)-- -", 2.5, "MySQL"),
     ("'||pg_sleep(3)-- -", 2.5, "PostgreSQL"),
     ("'; WAITFOR DELAY '0:0:3'--", 2.5, "MSSQL"),
 ]
-SSTI_PAYLOADS = ["{{7*7}}", "${7*7}", "<%= 7*7 %>", "#{7*7}"]
+SSTI_PAYLOADS = payload_lib.get_payloads("ssti", limit=10)
 SSTI_RESULT = "49"
-XSS_PAYLOAD = 'ombh"><svg/onload=alert(1)>'
-XSS_MARKER = 'ombh"><svg/onload=alert(1)>'
-CMDI_PAYLOADS = ["; sleep 3", "$(sleep 3)", "| sleep 3"]
+XSS_PAYLOAD = payload_lib.get_payloads("xss", limit=1)[0]
+XSS_MARKER = XSS_PAYLOAD
+CMDI_PAYLOADS = payload_lib.get_payloads("cmdi", limit=5)
 TIME_MARGIN = 2.2
 
 DB_LABELS = {
@@ -117,7 +118,7 @@ class SqlInjectionCheck(Check):
         for payload in SQL_ERROR_PAYLOADS:
             resp = _send(ctx, ep, param, payload)
             db = _detect_db_error(resp.body)
-            if not db and "syntax" in resp.body.lower() and "error" in resp.body.lower():
+            if not db and re.search(r"\bsyntax error\b", resp.body.lower()):
                 db = "SQL database"
             if db and not _detect_db_error(baseline.body):
                 quoted = parameter_in_response(resp.body, payload)
