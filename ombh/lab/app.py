@@ -37,6 +37,8 @@ ORDERS = {
 JWT_SECRET = "secret"  # intentionally weak
 REDEEM_CODES = {"GIFT-100": {"amount": 100, "used": False}}
 COUPONS = {"WELCOME10": 10}
+SAFE_REDIRECT_TARGETS = {"/dashboard", "/products", "/orders"}
+SAFE_FETCH_HOSTS = {"example.com", "www.example.com"}
 
 
 class LabState:
@@ -136,6 +138,9 @@ class LabHandler(BaseHTTPRequestHandler):
         "/api/echo": ("_get_echo", True),
         "/api/xslt": ("_get_xslt", True),
         "/api/asp-error": ("_get_asp_error", True),
+        "/api/safe-search": ("_get_safe_search", True),
+        "/api/safe-redirect": ("_get_safe_redirect", True),
+        "/api/safe-fetch": ("_get_safe_fetch", True),
         "/api/legacy-session": ("_get_legacy_session", True),
         "/api/jwt/me": ("_jwt_me", False),
         "/debug/pprof/": ("_get_pprof", False),
@@ -387,6 +392,32 @@ class LabHandler(BaseHTTPRequestHandler):
             return self._send(500, f"<html><body><h1>Database error</h1><pre>sqlite3.OperationalError: {exc}</pre></body></html>", "text/html")
         items = "".join(f"<li>{r[1]} - ${r[2]}</li>" for r in rows)
         self._send(200, f"<html><body><h1>Results for {q}</h1><ul>{items}</ul></body></html>", "text/html")
+
+    def _get_safe_search(self, qs: dict) -> None:
+        # Safe control: parameterised query and HTML-escaped output
+        q = (qs.get("q") or [""])[0]
+        try:
+            with self.state.db_lock:
+                rows = self.state.db.execute("SELECT id, name, price FROM products WHERE name LIKE ?", (f"%{q}%",)).fetchall()
+        except sqlite3.Error:
+            return self._send(500, "<html><body><h1>Request failed</h1></body></html>", "text/html")
+        items = "".join(f"<li>{html.escape(r[1])} - ${r[2]}</li>" for r in rows)
+        self._send(200, f"<html><body><h1>Results for {html.escape(q)}</h1><ul>{items}</ul></body></html>", "text/html")
+
+    def _get_safe_redirect(self, qs: dict) -> None:
+        # Safe control: only allowlisted local paths are accepted as redirect targets
+        target = (qs.get("next") or ["/dashboard"])[0]
+        if target not in SAFE_REDIRECT_TARGETS:
+            target = "/dashboard"
+        self._send(302, b"", "text/plain", {"Location": target})
+
+    def _get_safe_fetch(self, qs: dict) -> None:
+        # Safe control: strict destination allowlist; nothing is fetched server-side
+        url = (qs.get("url") or [""])[0]
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or (parsed.hostname or "").lower() not in SAFE_FETCH_HOSTS:
+            return self._json(400, {"error": "destination not allowed"})
+        self._json(200, {"ok": True, "preview": f"allowed destination {parsed.hostname}"})
 
     def _order(self, path: str) -> None:
         user = self._session_user()
@@ -654,6 +685,9 @@ HOME_HTML = """<html><body>
 <li><a href="/api/echo?q=hello">Echo</a></li>
 <li><a href="/api/xslt?style=identity">XSLT preview</a></li>
 <li><a href="/api/asp-error?item=SKU-1">Legacy item</a></li>
+<li><a href="/api/safe-search?q=keyboard">Safe search</a></li>
+<li><a href="/api/safe-redirect?next=/dashboard">Safe redirect</a></li>
+<li><a href="/api/safe-fetch?url=https://example.com">Safe preview</a></li>
 <li><a href="/api/legacy-session">Legacy session</a></li>
 <li><a href="/legacy/checkout.php">Legacy checkout</a></li>
 <li><a href="/legacy/orders.asp">Legacy orders</a></li>

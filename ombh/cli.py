@@ -9,6 +9,8 @@ from pathlib import Path
 
 from . import __version__
 from . import payloads as payload_lib
+from .init_cmd import InitRefused, init_engagement
+from .skills_export import check_skills, export_skills
 from . import resources as resources_lib
 from .ai.providers import LLMError, ModelRouter, list_providers
 from .ai.triage import triage_findings
@@ -141,7 +143,7 @@ def cmd_hunt(args) -> int:
         print(f"trace: {run.trace_path}")
     if not args.no_triage:
         try:
-            tri = triage_findings(router, result.store.all(), log=_log(args.quiet))
+            tri = triage_findings(router, result.store.all(), log=_log(args.quiet), scope=policy)
             print(f"triage: {len(tri.triaged)} findings reviewed, {len(tri.errors)} errors, model={tri.model}, total_cost=${tri.cost_usd:.4f}")
         except LLMError as exc:
             print(f"triage skipped: {exc}", file=sys.stderr)
@@ -158,18 +160,353 @@ def cmd_triage(args) -> int:
         print("no findings to triage", file=sys.stderr)
         return 2
     models = [m.strip() for m in args.model.split(",") if m.strip()] or None
+    scope = _load_scope(args.scope) if args.scope else None
     try:
         router = ModelRouter(models, max_tokens=900)
-        tri = triage_findings(router, store.all(), log=_log(args.quiet))
+        tri = triage_findings(router, store.all(), log=_log(args.quiet), scope=scope)
     except LLMError as exc:
         print(str(exc), file=sys.stderr)
         return 2
     store.path = Path(args.out or args.findings)
     store.save()
+    passed = 0
     for f in tri.triaged:
         if f.ai_review:
-            print(f"[{f.id}] {f.bug_class} true_positive={f.ai_review['is_true_positive']} sev={f.ai_review['severity']} conf={f.ai_review['confidence']}")
-    print(f"triaged {len(tri.triaged)} findings, {len(tri.errors)} errors, cost=${tri.cost_usd:.4f}, saved: {store.path}")
+            gate = f.ai_review.get("gate") or {}
+            passed += 1 if gate.get("passed") else 0
+            why = "" if gate.get("passed") else " gate=failed(" + ", ".join((gate.get("reasons") or {}).keys()) + ")"
+            print(f"[{f.id}] {f.bug_class} true_positive={f.ai_review['is_true_positive']} sev={f.ai_review['severity']} conf={f.ai_review['confidence']} status={f.confidence}{why}")
+    stats = store.cluster_stats()
+    print(f"triaged {len(tri.triaged)} findings, {len(tri.errors)} errors, gate passed {passed}/{len(tri.triaged)}, cost=${tri.cost_usd:.4f}, clusters={stats['root_causes']} duplicates={stats['duplicates']}, saved: {store.path}")
+    return 0
+
+
+def cmd_init(args) -> int:
+    try:
+        res = init_engagement(args.dir, engagement=args.engagement or None, force=args.force)
+    except InitRefused as exc:
+        print(str(exc), file=sys.stderr)
+        print("pass --force to overwrite the scaffold files; other files are never touched", file=sys.stderr)
+        return 1
+    print(f"initialized engagement in {res.root}")
+    for d in res.dirs:
+        print(f"  dir   {d}")
+    for f in res.files:
+        print(f"  file  {f}")
+    if res.overwritten:
+        print(f"overwritten: {', '.join(res.overwritten)}")
+    print("scope.json is unauthorized by default (authorized=false, targets=[]).")
+    print("next steps:")
+    for step in res.next_steps:
+        print(f"  {step}")
+    return 0
+
+
+def cmd_export_skills(args) -> int:
+    names = [n.strip() for n in args.playbooks.split(",") if n.strip()] or None
+    try:
+        if args.check:
+            problems = check_skills(args.out, names)
+            if problems:
+                for problem in problems:
+                    print(problem, file=sys.stderr)
+                return 1
+            print(f"skills up to date: {args.out}")
+            return 0
+        written = export_skills(args.out, names)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    for path in written:
+        print(f"written: {path}")
+    return 0
+
+
+def cmd_mcp(args) -> int:
+    from .mcp_server import serve_stdio
+
+    return serve_stdio(
+        scope_path=args.scope or None,
+        findings_path=args.findings or None,
+        log_path=args.log or None,
+        skills_dir=getattr(args, "skills_dir", "") or None,
+    )
+
+
+def cmd_doctor(args) -> int:
+    from .doctor import format_doctor, run_doctor
+
+    report = run_doctor(skills_dir=args.skills_dir or None, cwd=args.dir or None)
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(format_doctor(report))
+    return 0 if report["ok"] else 1
+
+
+def cmd_skills_list(args) -> int:
+    from .skills import load_skills, resolve_skills_dir
+
+    root = resolve_skills_dir(args.skills_dir or None)
+    corpus = load_skills(root)
+    skills = corpus.skills
+    if args.domain:
+        wanted = args.domain.strip().lower()
+        skills = [s for s in skills if s.domain.lower() == wanted or s.domain_slug == wanted]
+    if args.severity:
+        skills = [s for s in skills if s.severity == args.severity]
+    if args.tag:
+        skills = [s for s in skills if args.tag in s.tags]
+    if args.search:
+        needle = args.search.lower()
+        skills = [
+            s
+            for s in skills
+            if needle in s.id
+            or needle in s.name.lower()
+            or needle in s.description.lower()
+            or any(needle in token for token in s.tags + s.triggers)
+        ]
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "root": str(root),
+                    "total": len(corpus.skills),
+                    "count": len(skills),
+                    "errors": corpus.errors[:20],
+                    "skills": [s.to_dict() for s in skills],
+                },
+                indent=2,
+            )
+        )
+    else:
+        for s in skills:
+            print(f"{s.id:54} {s.severity:8} {s.domain:22} {s.name}")
+        print(f"\n{len(skills)} of {len(corpus.skills)} skills in {root}")
+    return 0
+
+
+def cmd_skills_show(args) -> int:
+    from .skills import load_skills, resolve_skills_dir
+
+    root = resolve_skills_dir(args.skills_dir or None)
+    corpus = load_skills(root)
+    skill = corpus.by_id().get(args.id)
+    if skill is None:
+        print(f"skill not found: {args.id}", file=sys.stderr)
+        matches = [s.id for s in corpus.skills if args.id.lower() in s.id.lower()][:5]
+        if matches:
+            print(f"did you mean: {', '.join(matches)}", file=sys.stderr)
+        return 1
+    if args.json:
+        payload = skill.to_dict()
+        payload["body"] = skill.body
+        print(json.dumps(payload, indent=2))
+    else:
+        for key in ("id", "name", "domain", "severity", "version", "description", "cwe", "owasp", "tags", "triggers", "safe_testing"):
+            value = getattr(skill, key)
+            print(f"{key}: {', '.join(value) if isinstance(value, tuple) else value}")
+        print()
+        print(skill.body)
+    return 0
+
+
+def cmd_skills_route(args) -> int:
+    from .skills import load_skills, resolve_skills_dir, route
+
+    query = " ".join(args.query).strip()
+    root = resolve_skills_dir(args.skills_dir or None)
+    corpus = load_skills(root)
+    hits = route(query, corpus.skills, top_k=args.top, domain=args.domain or None)
+    if args.json:
+        print(json.dumps({"query": query, "root": str(root), "hits": [h.to_dict() for h in hits]}, indent=2))
+    elif not hits:
+        print(f"no matching skills for: {query}")
+    else:
+        for i, hit in enumerate(hits, start=1):
+            print(f"{i}. {hit.skill_id}  [{hit.domain}]  score={hit.score:.2f} confidence={hit.confidence:.2f}")
+            print(f"   {hit.name}  matched: {', '.join(hit.matched[:6])}")
+    return 0 if hits else 1
+
+
+def cmd_skills_validate(args) -> int:
+    from .skills import resolve_skills_dir, validate_directory
+
+    root = resolve_skills_dir(args.skills_dir or None)
+    report = validate_directory(root, strict=args.strict)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        stats = report.stats
+        print(f"skills: {stats.get('skills', 0)} in {stats.get('domains', 0)} domains ({root})")
+        for name, check in report.checks.items():
+            print(f"  [{'PASS' if check.get('ok') else 'FAIL'}] {name}")
+        if report.duplicate_clusters:
+            print(f"duplicate clusters: {len(report.duplicate_clusters)}")
+            for cluster in report.duplicate_clusters:
+                print(f"  - {cluster['reason']} ({cluster['max_similarity']}): {', '.join(cluster['skills'])}")
+        for err in report.errors:
+            print(f"error: {err}")
+        for warn in report.warnings:
+            print(f"warning: {warn}")
+        print("result:", "valid" if report.ok else f"invalid ({len(report.errors)} error(s))")
+    return 0 if report.ok else 1
+
+
+def cmd_skills_export(args) -> int:
+    from .skills import (
+        export_preview,
+        export_skills,
+        load_skills,
+        parse_harnesses,
+        resolve_skills_dir,
+        validate_directory,
+    )
+
+    root = resolve_skills_dir(args.skills_dir or None)
+    try:
+        harnesses = parse_harnesses(args.harness)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    report = validate_directory(root)
+    if not report.ok:
+        print(f"skills failed validation ({len(report.errors)} error(s)); run 'ombh skills validate'", file=sys.stderr)
+        for err in report.errors[:5]:
+            print(f"  {err}", file=sys.stderr)
+        return 1
+    corpus = load_skills(root)
+    ids = [i.strip() for i in args.ids.split(",") if i.strip()] or None
+    out = Path(args.out).expanduser()
+    try:
+        if args.check:
+            entries = export_preview(corpus.skills, harnesses, out, domain=args.domain or None, ids=ids)
+            stale = [e for e in entries if e["status"] != "unchanged"]
+            if args.json:
+                print(
+                    json.dumps(
+                        {"check": True, "out": str(out), "up_to_date": not stale, "stale_count": len(stale), "entries": entries},
+                        indent=2,
+                    )
+                )
+            else:
+                for entry in stale:
+                    print(f"stale: {entry['path']} ({entry['status']})")
+                print(f"skills up to date: {out}" if not stale else f"{len(stale)} file(s) differ from exported output")
+            return 0 if not stale else 1
+        result = export_skills(
+            corpus.skills,
+            harnesses,
+            out,
+            domain=args.domain or None,
+            ids=ids,
+            dry_run=args.dry_run,
+            backup=not args.no_backup,
+        )
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(result, indent=2))
+    elif args.dry_run:
+        would = result.get("would_write", [])
+        print(f"dry run: {len(would)} file(s) would be written under {out} for {result.get('skill_count', 0)} skill(s)")
+        for rel in would:
+            print(f"  would write: {rel}")
+        for rel in result.get("unchanged", []):
+            print(f"  unchanged: {rel}")
+    else:
+        written = result.get("written", [])
+        print(f"exported {result.get('skill_count', 0)} skills for {', '.join(harnesses)} to {out}")
+        print(
+            f"written: {len(written)} unchanged: {len(result.get('unchanged', []))} "
+            f"backup: {result.get('backup_id') or 'none'}"
+        )
+        for rel in written[:20]:
+            print(f"  wrote: {rel}")
+        if len(written) > 20:
+            print(f"  ... and {len(written) - 20} more")
+    return 0
+
+
+def cmd_skills_rollback(args) -> int:
+    from .skills import BackupStore
+
+    root = Path(args.out).expanduser()
+    store = BackupStore(root)
+    if args.list:
+        backups = store.list_backups()
+        if args.json:
+            print(json.dumps({"root": str(root), "backups": backups}, indent=2))
+        elif not backups:
+            print(f"no backups under {root}")
+        else:
+            for backup in backups:
+                print(f"{backup['backup_id']}  {backup['created_at']}  {len(backup['files'])} file(s)")
+        return 0
+    chosen = args.backup or None
+    try:
+        restored = store.restore(chosen)
+    except (FileNotFoundError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps({"root": str(root), "backup_id": chosen or "latest", "restored": restored}, indent=2))
+    else:
+        print(f"restored {len(restored)} file(s) under {root} from backup {chosen or 'latest'}")
+        for rel in restored[:20]:
+            print(f"  restored: {rel}")
+    return 0
+
+
+def cmd_skills_duplicates(args) -> int:
+    from .skills import cluster_duplicates, load_skills, resolve_skills_dir
+
+    root = resolve_skills_dir(args.skills_dir or None)
+    corpus = load_skills(root)
+    clusters = cluster_duplicates(corpus.skills, threshold=args.threshold)
+    if args.json:
+        print(json.dumps({"root": str(root), "threshold": args.threshold, "clusters": clusters}, indent=2))
+    elif not clusters:
+        print(f"no duplicate clusters (threshold {args.threshold})")
+    else:
+        for cluster in clusters:
+            print(
+                f"[{cluster['reason']}] similarity={cluster['max_similarity']} size={cluster['size']}: "
+                f"{', '.join(cluster['skills'])}"
+            )
+    return 1 if (args.strict and clusters) else 0
+
+
+def cmd_skills_init(args) -> int:
+    from .skills import WorkspaceError, init_workspace
+
+    try:
+        result = init_workspace(
+            args.dir,
+            empty=args.empty,
+            force=args.force,
+            dry_run=args.dry_run,
+            source=args.skills_dir or None,
+        )
+    except WorkspaceError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=2))
+    elif args.dry_run:
+        print(
+            f"dry run: would initialize workspace in {result['root']} with {result['skill_count']} skill(s); "
+            f"{result.get('would_write_count', 0)} file(s) to write"
+        )
+    else:
+        print(f"initialized skills workspace in {result['root']}")
+        print(f"  playbooks: {result['playbooks_dir']} ({result['skill_count']} skills)")
+        print(
+            f"  written: {len(result.get('written', []))} unchanged: {len(result.get('unchanged', []))} "
+            f"backup: {result.get('backup_id') or 'none'}"
+        )
     return 0
 
 
@@ -337,8 +674,28 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--findings", required=True)
     p.add_argument("--model", default="")
     p.add_argument("--out", default="", help="output findings JSON (default: overwrite input)")
+    p.add_argument("--scope", default="", help="scope JSON; the validation gate requires findings to be in scope before marking them confirmed")
     p.add_argument("--quiet", action="store_true")
     p.set_defaults(func=cmd_triage)
+
+    p = sub.add_parser("init", help="scaffold an engagement directory (scope template, audit metadata, traces/findings/reports folders)")
+    p.add_argument("--dir", default=".", help="engagement directory (default: current directory)")
+    p.add_argument("--engagement", default="", help="engagement name (default: directory name)")
+    p.add_argument("--force", action="store_true", help="overwrite existing scaffold files (other files are never touched)")
+    p.set_defaults(func=cmd_init)
+
+    p = sub.add_parser("export-skills", help="export playbooks as portable Agent Skills (SKILL.md) for Claude Code, Codex CLI, OpenCode and AntiGravity")
+    p.add_argument("--out", required=True, help="output directory; writes <out>/ombh-<playbook>/SKILL.md")
+    p.add_argument("--playbooks", default="", help="comma separated playbook names (default: all)")
+    p.add_argument("--check", action="store_true", help="verify that --out matches the bundled playbooks without writing")
+    p.set_defaults(func=cmd_export_skills)
+
+    p = sub.add_parser("mcp", help="run the read-only MCP server over stdio (findings, triage, eval and defensive skills tools)")
+    p.add_argument("--scope", default="", help="scope JSON used by scope_check (optional)")
+    p.add_argument("--findings", default="", help="findings JSON used by the read tools (default: ./findings.json)")
+    p.add_argument("--log", default="", help="JSONL invocation log (default: $OMBH_MCP_LOG or ~/.ombh/mcp-invocations.jsonl)")
+    p.add_argument("--skills-dir", default="", help="skills corpus directory for skill tools (default: bundled playbooks)")
+    p.set_defaults(func=cmd_mcp)
 
     p = sub.add_parser("report", help="render findings as md, json, sarif or h1 (HackerOne submission)")
     p.add_argument("--findings", required=True)
@@ -380,6 +737,118 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scope", required=True)
     p.add_argument("--url", required=True)
     p.set_defaults(func=cmd_scope_check)
+
+    p = sub.add_parser(
+        "doctor",
+        help="check environment health: Python, bundled skills, validation gate, zero-dependency core, MCP and workspace",
+        epilog="examples:\n  ombh doctor\n  ombh doctor --json\n  ombh doctor --skills-dir ./my-skills",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("--skills-dir", default="", help="skills directory to validate (default: OMBH_SKILLS_DIR, XDG config, bundled playbooks)")
+    p.add_argument("--dir", default="", help="workspace directory to check for write access (default: current directory)")
+    p.add_argument("--json", action="store_true", help="emit JSON")
+    p.set_defaults(func=cmd_doctor)
+
+    skills = sub.add_parser(
+        "skills",
+        help="manage the 200-skill defensive playbooks corpus (list, show, route, validate, export, init, rollback, duplicates)",
+        epilog=(
+            "examples:\n"
+            "  ombh skills list --domain Auth --json\n"
+            "  ombh skills show auth-jwt-validation\n"
+            "  ombh skills route 'JWT algorithm confusion'\n"
+            "  ombh skills validate --strict\n"
+            "  ombh skills export --harness all --out ./project --dry-run\n"
+            "  ombh skills init --dir ./my-skills\n"
+            "  ombh skills rollback --out ./project --list"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    skills.add_argument("--skills-dir", default="", help="skills corpus directory (default: OMBH_SKILLS_DIR, XDG config, bundled playbooks)")
+    sk = skills.add_subparsers(dest="skills_command", required=True)
+
+    def _skills_dir(sp):
+        sp.add_argument("--skills-dir", default=argparse.SUPPRESS, help="skills corpus directory (overrides the parent --skills-dir)")
+
+    sp = sk.add_parser("list", help="list skills with optional domain, severity, tag or text filters")
+    sp.add_argument("--domain", default="", help="domain name or slug, e.g. Auth or input-validation")
+    sp.add_argument("--severity", choices=["critical", "high", "medium", "low", "info"])
+    sp.add_argument("--tag", default="", help="exact tag filter")
+    sp.add_argument("--search", default="", help="substring search in id, name, description, tags and triggers")
+    sp.add_argument("--json", action="store_true", help="emit JSON")
+    _skills_dir(sp)
+    sp.set_defaults(func=cmd_skills_list)
+
+    sp = sk.add_parser("show", help="show one skill's front matter and structured guidance")
+    sp.add_argument("id", help="skill id, e.g. auth-jwt-validation")
+    sp.add_argument("--json", action="store_true", help="emit JSON")
+    _skills_dir(sp)
+    sp.set_defaults(func=cmd_skills_show)
+
+    sp = sk.add_parser(
+        "route",
+        help="route a free-text security query to the best matching skills",
+        epilog="examples:\n  ombh skills route session fixation\n  ombh skills route 'public s3 bucket' --top 5 --json",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    sp.add_argument("query", nargs="+", help="free-text query")
+    sp.add_argument("--top", type=int, default=3, help="number of matches (default: 3)")
+    sp.add_argument("--domain", default="", help="restrict routing to one domain")
+    sp.add_argument("--json", action="store_true", help="emit JSON")
+    _skills_dir(sp)
+    sp.set_defaults(func=cmd_skills_route)
+
+    sp = sk.add_parser("validate", help="run the schema, structure, duplicate, manifest, dependency and safety validation gate")
+    sp.add_argument("--strict", action="store_true", help="treat duplicate warnings as errors")
+    sp.add_argument("--json", action="store_true", help="emit JSON")
+    _skills_dir(sp)
+    sp.set_defaults(func=cmd_skills_validate)
+
+    sp = sk.add_parser(
+        "export",
+        help="export validated skills for Claude Code, Codex, OpenCode, Hermes or AntiGravity",
+        epilog=(
+            "examples:\n"
+            "  ombh skills export --harness claude --out . --dry-run\n"
+            "  ombh skills export --harness all --out ./project\n"
+            "  ombh skills export --harness hermes --out ~ --domain AiSecurity\n"
+            "  ombh skills export --harness codex --out ./project --check"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    sp.add_argument("--harness", required=True, help="comma separated: claude, codex, opencode, hermes, antigravity or all")
+    sp.add_argument("--out", required=True, help="target project root (or home directory for user-scope harness installs)")
+    sp.add_argument("--domain", default="", help="only export one domain")
+    sp.add_argument("--ids", default="", help="comma separated skill ids to export")
+    sp.add_argument("--dry-run", action="store_true", help="show files that would be written without writing them")
+    sp.add_argument("--check", action="store_true", help="exit 1 if exported files differ from --out without writing")
+    sp.add_argument("--no-backup", action="store_true", help="skip timestamped backups before overwriting files")
+    sp.add_argument("--json", action="store_true", help="emit JSON")
+    _skills_dir(sp)
+    sp.set_defaults(func=cmd_skills_export)
+
+    sp = sk.add_parser("rollback", help="list timestamped export backups or restore one")
+    sp.add_argument("--out", required=True, help="target root that contains .ombh-backups")
+    sp.add_argument("--backup", default="", help="backup id (default: latest)")
+    sp.add_argument("--list", action="store_true", help="list available backups")
+    sp.add_argument("--json", action="store_true", help="emit JSON")
+    sp.set_defaults(func=cmd_skills_rollback)
+
+    sp = sk.add_parser("duplicates", help="cluster near-duplicate skills")
+    sp.add_argument("--threshold", type=float, default=0.82, help="Jaccard similarity threshold (default: 0.82)")
+    sp.add_argument("--strict", action="store_true", help="exit 1 when any cluster is found")
+    sp.add_argument("--json", action="store_true", help="emit JSON")
+    _skills_dir(sp)
+    sp.set_defaults(func=cmd_skills_duplicates)
+
+    sp = sk.add_parser("init", help="initialize a skills authoring workspace (20 domain folders, optional bundled skills, manifest)")
+    sp.add_argument("--dir", required=True, help="workspace directory to create")
+    sp.add_argument("--empty", action="store_true", help="create empty domain folders only (no bundled skills)")
+    sp.add_argument("--force", action="store_true", help="overwrite existing skills after a timestamped backup")
+    sp.add_argument("--dry-run", action="store_true", help="preview without writing")
+    sp.add_argument("--json", action="store_true", help="emit JSON")
+    sp.add_argument("--skills-dir", default="", help="source skills corpus for copying (default: bundled playbooks)")
+    sp.set_defaults(func=cmd_skills_init)
     return parser
 
 
@@ -390,6 +859,12 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except KeyboardInterrupt:
         return 130
+    except BrokenPipeError:
+        try:
+            sys.stdout.close()
+        except OSError:
+            pass
+        return 0
     except ScopeViolation as exc:
         print(f"scope error: {exc}", file=sys.stderr)
         return 2

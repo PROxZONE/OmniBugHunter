@@ -1,10 +1,21 @@
 import json
+import os
 import tempfile
 import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
-from ombh.evals import build_lab_policy, build_lab_recipe, format_eval_summary, load_golden, run_eval, score
+from ombh.evals import (
+    DEFAULT_CHECK_LATENCY_BUDGET_MS,
+    build_lab_policy,
+    build_lab_recipe,
+    format_eval_summary,
+    load_golden,
+    run_eval,
+    score,
+)
 from ombh.lab.app import make_server
 from ombh.models import Finding
 from ombh.scanner.engine import run_scan
@@ -98,6 +109,76 @@ class LabEvalTests(unittest.TestCase):
         recipe = build_lab_recipe()
         self.assertEqual(len(recipe["jwt"]["tokens"]), 3)
         self.assertNotIn("__JWT_", json.dumps(recipe))
+
+
+class _MockTriageHandler(BaseHTTPRequestHandler):
+    """OpenAI-compatible mock returning a schema-valid defensive triage for every finding."""
+
+    def do_POST(self):  # noqa: N802
+        length = int(self.headers.get("Content-Length") or 0)
+        self.rfile.read(length)
+        review = {
+            "is_true_positive": True,
+            "confidence": "high",
+            "severity": "medium",
+            "reason": "Reproduced against the local lab fixture with a bounded single request.",
+            "reproduction_steps": ["Request the finding URL once and compare the response with the baseline."],
+            "remediation": "Apply the control described in the matching skill and re-run the check.",
+        }
+        data = json.dumps(
+            {
+                "choices": [{"message": {"role": "assistant", "content": json.dumps(review)}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 120, "completion_tokens": 60},
+            }
+        ).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        return
+
+
+class BenchmarkTests(unittest.TestCase):
+    def test_passive_benchmark_reports_latency_budget_and_zero_llm_cost(self):
+        report = run_eval(active=False, check_latency_budget_ms=0.0)
+        b = report["benchmark"]
+        self.assertEqual(b["check_latency_budget_ms"], 0.0)
+        self.assertFalse(b["checks_within_budget"])
+        self.assertTrue(b["checks_over_budget"])
+        self.assertEqual(b["cost_per_finding_usd"], 0.0)
+        self.assertIsNone(b["triage_schema_valid_rate"])
+        self.assertIn("Benchmark:", format_eval_summary(report))
+
+    def test_mock_llm_benchmark_reports_cost_and_schema_valid_rate(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _MockTriageHandler)
+        port = server.server_address[1]
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        env = {"OPENAI_API_KEY": "sk-mock-key", "OPENAI_BASE_URL": f"http://127.0.0.1:{port}/v1"}
+        try:
+            with mock.patch.dict(os.environ, env, clear=False):
+                report = run_eval(
+                    active=False,
+                    llm_models=["openai:gpt-4o-mini"],
+                    check_latency_budget_ms=DEFAULT_CHECK_LATENCY_BUDGET_MS,
+                )
+        finally:
+            server.shutdown()
+            server.server_close()
+        b = report["benchmark"]
+        self.assertEqual(b["check_latency_budget_ms"], DEFAULT_CHECK_LATENCY_BUDGET_MS)
+        self.assertTrue(b["checks_within_budget"], b["checks_over_budget"])
+        self.assertGreater(b["cost_per_finding_usd"], 0.0)
+        self.assertEqual(b["triage_schema_valid_rate"], 1.0)
+        self.assertEqual(report["llm_triage"]["schema_valid_rate"], 1.0)
+        # Scope is passed to the triage gate, so in-scope clean findings can be confirmed.
+        self.assertGreater(report["llm_triage"]["agreement_with_confirmed"], 0.0)
+        summary = format_eval_summary(report)
+        self.assertIn("Benchmark:", summary)
+        self.assertIn("triage_schema_valid=1.00", summary)
+        self.assertNotIn("sk-mock-key", json.dumps(report))
 
 
 if __name__ == "__main__":

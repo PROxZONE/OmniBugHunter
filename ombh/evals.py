@@ -17,6 +17,9 @@ from .models import SEVERITY_ORDER, Finding
 from .scanner.engine import run_scan
 from .scope import ScopePolicy
 
+DEFAULT_CHECK_LATENCY_BUDGET_MS = 10_000.0
+LLM_COST_LIMIT_USD = 2.0
+
 
 def _repo_root() -> Path:
     return Path(__file__).resolve().parent.parent
@@ -148,6 +151,7 @@ def run_eval(
     llm_models: list[str] | None = None,
     log=lambda m: None,
     out_path: str | Path | None = None,
+    check_latency_budget_ms: float | None = None,
 ) -> dict[str, Any]:
     server = make_server("127.0.0.1", 0)
     port = server.server_address[1]
@@ -159,19 +163,34 @@ def run_eval(
         recipe = build_lab_recipe()
         result = run_scan(policy, recipe=recipe, active=active, check_names=checks, log=log)
         golden = load_golden()
+        per_check = result.stats.per_check
+        budget = DEFAULT_CHECK_LATENCY_BUDGET_MS if check_latency_budget_ms is None else float(check_latency_budget_ms)
+        over_budget = [
+            {"check": name, "elapsed_ms": round(float(stat.get("elapsed_ms", 0.0)), 1)}
+            for name, stat in per_check.items()
+            if float(stat.get("elapsed_ms", 0.0)) > budget
+        ]
         report: dict[str, Any] = {
             "target": base,
             "active": active,
             "elapsed_ms": result.stats.elapsed_ms,
             "requests_made": result.stats.requests_made,
             "findings_count": len(result.findings),
-            "checks": result.stats.per_check,
+            "checks": per_check,
             "scanner": score(result.findings, golden),
+            "benchmark": {
+                "check_latency_budget_ms": budget,
+                "checks_over_budget": over_budget,
+                "checks_within_budget": not over_budget,
+                "max_check_ms": round(max((float(s.get("elapsed_ms", 0.0)) for s in per_check.values()), default=0.0), 1),
+                "cost_per_finding_usd": 0.0,
+                "triage_schema_valid_rate": None,
+            },
         }
         if llm_models:
-            router = ModelRouter(llm_models, max_tokens=900, cost_limit_usd=2.0)
+            router = ModelRouter(llm_models, max_tokens=900, cost_limit_usd=LLM_COST_LIMIT_USD)
             t0 = time.monotonic()
-            tri = triage_findings(router, result.findings, log=log)
+            tri = triage_findings(router, result.findings, log=log, scope=policy)
             elapsed = (time.monotonic() - t0) * 1000
             valid = 0
             agree = 0
@@ -193,6 +212,8 @@ def run_eval(
                 "latency_ms": round(elapsed, 1),
                 "avg_latency_ms_per_finding": round(elapsed / max(1, len(tri.triaged)), 1),
             }
+            report["benchmark"]["cost_per_finding_usd"] = round(tri.cost_usd / max(1, len(result.findings)), 6)
+            report["benchmark"]["triage_schema_valid_rate"] = report["llm_triage"]["schema_valid_rate"]
         if out_path:
             Path(out_path).parent.mkdir(parents=True, exist_ok=True)
             Path(out_path).write_text(json.dumps(report, indent=2, ensure_ascii=False))
@@ -221,5 +242,14 @@ def format_eval_summary(report: dict[str, Any]) -> str:
         lines.append(
             f"LLM triage: models={t['models']} findings={t['findings_triaged']} schema_valid={t['schema_valid_rate']:.2f} "
             f"agreement={t['agreement_with_confirmed']:.2f} calls={t['calls']} cost=${t['cost_usd']:.4f} avg_latency={t['avg_latency_ms_per_finding']:.0f}ms/finding"
+        )
+    b = report.get("benchmark")
+    if b:
+        over = b["checks_over_budget"]
+        over_txt = ", ".join(f"{c['check']}={c['elapsed_ms']:.0f}ms" for c in over) if over else "none"
+        schema_txt = "n/a" if b["triage_schema_valid_rate"] is None else f"{b['triage_schema_valid_rate']:.2f}"
+        lines.append(
+            f"Benchmark: latency_budget={b['check_latency_budget_ms']:.0f}ms/check max={b['max_check_ms']:.0f}ms over_budget={over_txt} "
+            f"cost_per_finding=${b['cost_per_finding_usd']:.6f} triage_schema_valid={schema_txt}"
         )
     return "\n".join(lines)

@@ -43,7 +43,7 @@ ombh = "ombh.cli:main"
 include = ["ombh*"]
 
 [tool.setuptools.package-data]
-ombh = ["py.typed", "prompts/*.md", "prompts/playbooks/*.md", "prompts/playbooks/*/*.md"]
+ombh = ["py.typed", "prompts/*.md", "prompts/playbooks/*.md", "prompts/playbooks/*/*.md", "playbooks/*/*.md", "playbooks/manifest.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

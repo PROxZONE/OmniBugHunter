@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from ..models import SEVERITY_ORDER, Finding, redact_headers, redact_text
+from ..store import cluster_findings, normalize_url, root_cause_key
 
 SEVERITY_EMOJI = {"critical": "CRITICAL", "high": "HIGH", "medium": "MEDIUM", "low": "LOW", "info": "INFO"}
 SARIF_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
@@ -45,6 +47,10 @@ def render_markdown(
         lines.append(f"| {SEVERITY_EMOJI[sev]} | {counts[sev]} |")
     lines.append(f"| **Total** | **{len(findings)}** |")
     lines.append("")
+    clusters = cluster_findings(findings)
+    duplicates = len(findings) - len(clusters)
+    lines.append(f"Root-cause clusters: {len(clusters)} · Duplicate findings grouped: {duplicates}")
+    lines.append("")
     if stats:
         lines.append(
             f"Requests sent: {stats.get('requests_made', 0)} · Pages crawled: {stats.get('pages_crawled', 0)} · "
@@ -60,7 +66,27 @@ def render_markdown(
             f"| {i} | {SEVERITY_EMOJI[f.severity]} | `{f.bug_class}` | {_md(f.title)} | `{f.method} {_md(f.url)}` | {f.cvss_score or '-'} |"
         )
     lines.append("")
+    multi = [c for c in clusters if c.duplicate_count > 0]
+    if multi:
+        lines.append("## Root-cause Clusters")
+        lines.append("")
+        lines.append("| Severity | Bug class | Endpoint | Parameter | Findings | Primary |")
+        lines.append("|---|---|---|---|---|---|")
+        for c in multi:
+            p = c.primary
+            lines.append(
+                f"| {SEVERITY_EMOJI[p.severity]} | `{p.bug_class}` | `{p.method.upper()} {_md(normalize_url(p.url))}` | "
+                f"`{_md(p.parameter) or '-'}` | {c.size} ({c.duplicate_count} duplicate) | `{p.id}` |"
+            )
+        lines.append("")
+        lines.append(f"{len(clusters) - len(multi)} cluster(s) contain a single finding.")
+        lines.append("")
     lines.append("---")
+    lines.append("")
+    cluster_of: dict[str, tuple[Any, bool]] = {}
+    for c in clusters:
+        for member in c.findings:
+            cluster_of[member.id] = (c, member.id == c.primary.id)
     lines.append("")
     for i, f in enumerate(findings, 1):
         lines.append(f"## {i}. {f.title}")
@@ -71,6 +97,10 @@ def render_markdown(
         if f.parameter:
             lines.append(f"- **Parameter:** `{f.parameter}`")
         lines.append(f"- **Confidence:** {f.confidence} · **Source:** {f.source} · **Status:** {f.status}")
+        cluster, is_primary = cluster_of[f.id]
+        lines.append(f"- **Root cause:** `{root_cause_key(f)}` ({cluster.size} finding(s) in this cluster)")
+        if not is_primary:
+            lines.append(f"- **Duplicate:** grouped under primary finding `{cluster.primary.id}` ({_md(cluster.primary.url)})")
         lines.append("")
         if f.description:
             lines.append("### Description")
@@ -117,6 +147,11 @@ def render_markdown(
             ar = f.ai_review
             lines.append(f"- True positive: **{ar.get('is_true_positive')}** (confidence {ar.get('confidence')}, model {ar.get('model')})")
             lines.append(f"- Reason: {ar.get('reason')}")
+            gate = ar.get("gate")
+            if gate:
+                status = "passed" if gate.get("passed") else "failed"
+                failed = ", ".join(f"{k}: {v}" for k, v in (gate.get("reasons") or {}).items())
+                lines.append(f"- Validation gate: **{status}** (confidence score {gate.get('confidence_score')})" + (f" — {failed}" if failed else ""))
             if ar.get("reproduction_steps"):
                 lines.append("")
                 lines.append("Reproduction steps from triage:")
@@ -140,21 +175,47 @@ def _md(text: str) -> str:
 
 
 def render_json(findings: list[Finding], engagement: str = "engagement", stats: dict[str, Any] | None = None) -> str:
+    clusters = cluster_findings(findings)
     payload = {
         "tool": "omnibughunter",
         "version": 1,
         "engagement": engagement,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "summary": severity_counts(findings),
+        "root_causes": {
+            "clusters": len(clusters),
+            "duplicates": len(findings) - len(clusters),
+            "duplicate_groups": [c.to_dict() for c in clusters if c.duplicate_count > 0],
+        },
         "stats": stats or {},
         "findings": [f.to_dict() for f in findings],
     }
     return json.dumps(payload, indent=2, ensure_ascii=False)
 
 
+def _cluster_id(root_cause: str) -> str:
+    return hashlib.sha1(root_cause.encode()).hexdigest()[:12]
+
+
+def _triage_summary(findings: list[Finding]) -> dict[str, int]:
+    triaged = [f for f in findings if f.ai_review]
+    gates = [f.ai_review.get("gate") for f in triaged if f.ai_review.get("gate")]
+    return {
+        "triaged": len(triaged),
+        "gate_passed": sum(1 for g in gates if g.get("passed")),
+        "gate_failed": sum(1 for g in gates if not g.get("passed")),
+        "confirmed": sum(1 for f in findings if f.confidence == "confirmed"),
+    }
+
+
 def render_sarif(findings: list[Finding]) -> str:
     rules: dict[str, dict[str, Any]] = {}
     results = []
+    clusters = cluster_findings(findings)
+    cluster_of: dict[str, tuple[Any, bool]] = {}
+    for c in clusters:
+        for member in c.findings:
+            cluster_of[member.id] = (c, member.id == c.primary.id)
     for f in findings:
         if f.bug_class not in rules:
             rules[f.bug_class] = {
@@ -165,22 +226,37 @@ def render_sarif(findings: list[Finding]) -> str:
                 "helpUri": f"https://cwe.mitre.org/data/definitions/{f.cwe.split('-')[-1]}.html" if f.cwe.startswith("CWE-") else "",
                 "properties": {"severity": f.severity, "cvss": f.cvss_score, "tags": [f.bug_class.split(".")[0]] + f.tags},
             }
-        results.append(
-            {
-                "ruleId": f.bug_class,
-                "level": SARIF_LEVEL.get(f.severity, "warning"),
-                "message": {"text": f"{f.title}: {f.description[:500]}"},
-                "locations": [{"physicalLocation": {"artifactLocation": {"uri": f.url}}}],
-                "properties": {
-                    "severity": f.severity,
-                    "confidence": f.confidence,
-                    "parameter": f.parameter,
-                    "cvss": f.cvss_score,
-                    "tags": f.tags,
-                },
-                "fingerprints": {"omnibughunter/v1": f.id},
-            }
-        )
+        cluster, is_primary = cluster_of[f.id]
+        gate = (f.ai_review or {}).get("gate") if f.ai_review else None
+        result: dict[str, Any] = {
+            "ruleId": f.bug_class,
+            "level": SARIF_LEVEL.get(f.severity, "warning"),
+            "message": {"text": f"{f.title}: {f.description[:500]}"},
+            "locations": [{"physicalLocation": {"artifactLocation": {"uri": f.url}}}],
+            "properties": {
+                "severity": f.severity,
+                "confidence": f.confidence,
+                "parameter": f.parameter,
+                "cvss": f.cvss_score,
+                "tags": f.tags,
+                "rootCause": cluster.root_cause,
+                "clusterId": _cluster_id(cluster.root_cause),
+                "clusterSize": cluster.size,
+                "clusterPrimary": is_primary,
+                "gatePassed": None if gate is None else bool(gate.get("passed")),
+            },
+            "fingerprints": {"omnibughunter/v1": f.id},
+        }
+        if not is_primary:
+            result["relatedLocations"] = [
+                {
+                    "id": 1,
+                    "message": {"text": f"Duplicate of primary finding {cluster.primary.id} for root cause {cluster.root_cause}"},
+                    "physicalLocation": {"artifactLocation": {"uri": cluster.primary.url}},
+                }
+            ]
+        results.append(result)
+    triage = _triage_summary(findings)
     sarif = {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",
@@ -195,6 +271,18 @@ def render_sarif(findings: list[Finding]) -> str:
                     }
                 },
                 "results": results,
+                "properties": {
+                    "summary": {
+                        "total": len(findings),
+                        "bySeverity": severity_counts(findings),
+                        "clusters": len(clusters),
+                        "duplicates": len(findings) - len(clusters),
+                        "duplicateClusters": sum(1 for c in clusters if c.duplicate_count > 0),
+                        "triageGatePassed": triage["gate_passed"],
+                        "triageGateFailed": triage["gate_failed"],
+                        "confirmed": triage["confirmed"],
+                    }
+                },
             }
         ],
     }

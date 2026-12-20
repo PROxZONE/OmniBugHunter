@@ -58,7 +58,7 @@ class Response:
             },
             "response": {
                 "status": self.status,
-                "headers": {k: redact_text(v, 200) for k, v in self.headers.items()},
+                "headers": redact_headers({k: redact_text(v, 200) for k, v in self.headers.items()}),
                 "body": redact_text(self.body, 800),
             },
             "notes": notes,

@@ -1,8 +1,9 @@
 import unittest
 
 from ombh.ai.providers import LLMResponse, extract_json
-from ombh.ai.triage import build_triage_messages, triage_finding, validate_triage
+from ombh.ai.triage import build_triage_messages, evaluate_gate, triage_finding, validate_triage
 from ombh.models import Finding
+from ombh.scope import ScopePolicy
 
 
 GOOD = {
@@ -108,6 +109,81 @@ class TriageTests(unittest.TestCase):
         self.assertIn("business_logic.price_tampering", msgs[1]["content"])
         self.assertIn("price=0 accepted", msgs[1]["content"])
         self.assertIn('\\"total\\": 0', msgs[1]["content"])
+
+
+def _lab_policy():
+    return ScopePolicy(
+        engagement="unit",
+        targets=["http://127.0.0.1:8765"],
+        authorized=True,
+        authorization_note="unit test fixture",
+        allow_local=True,
+    )
+
+
+class TriageGateTests(unittest.TestCase):
+    def test_gate_passes_clean_in_scope_finding(self):
+        f = make_finding()
+        f.cwe = "CWE-472"
+        gate = evaluate_gate(f, scope=_lab_policy(), review=GOOD)
+        self.assertTrue(gate.passed, gate.reasons)
+
+    def test_gate_fails_without_scope_policy(self):
+        f = make_finding()
+        f.cwe = "CWE-472"
+        gate = evaluate_gate(f, scope=None, review=GOOD)
+        self.assertFalse(gate.passed)
+        self.assertFalse(gate.checks["in_scope"])
+        self.assertIn("no scope policy", gate.reasons["in_scope"])
+
+    def test_gate_fails_out_of_scope_url(self):
+        f = make_finding()
+        f.cwe = "CWE-472"
+        f.url = "https://out-of-scope.example/api/checkout"
+        gate = evaluate_gate(f, scope=_lab_policy(), review=GOOD)
+        self.assertFalse(gate.passed)
+        self.assertFalse(gate.checks["in_scope"])
+
+    def test_gate_requires_valid_cwe(self):
+        f = make_finding()
+        gate = evaluate_gate(f, scope=_lab_policy(), review=GOOD)
+        self.assertFalse(gate.checks["cwe_mapping"])
+
+    def test_gate_rejects_unredacted_secret_or_email(self):
+        for body in ('{"token": "Bearer abcdefgh12345678"}', '{"email": "victim@example.com"}'):
+            f = make_finding()
+            f.cwe = "CWE-472"
+            f.evidence = [{"request": {"method": "POST", "url": "http://127.0.0.1:8765/api/checkout"}, "response": {"status": 200, "body": body}}]
+            gate = evaluate_gate(f, scope=_lab_policy(), review=GOOD)
+            self.assertFalse(gate.checks["evidence_redacted"], body)
+
+    def test_gate_rejects_unredacted_sensitive_header(self):
+        f = make_finding()
+        f.cwe = "CWE-472"
+        f.evidence = [{"request": {"method": "GET", "url": "http://127.0.0.1:8765/", "headers": {"Authorization": "Bearer abcdefgh12345678"}}, "response": {"status": 200}}]
+        gate = evaluate_gate(f, scope=_lab_policy(), review=GOOD)
+        self.assertFalse(gate.checks["evidence_redacted"])
+
+    def test_triage_downgrades_confirmed_when_gate_fails(self):
+        import json
+
+        router = ScriptedRouter([json.dumps(GOOD)])
+        f = make_finding()
+        out, err = triage_finding(router, f, scope=None)
+        self.assertIsNone(err)
+        self.assertFalse(out.ai_review["gate"]["passed"])
+        self.assertEqual(out.confidence, "likely")
+
+    def test_triage_confirms_when_gate_passes(self):
+        import json
+
+        router = ScriptedRouter([json.dumps(GOOD)])
+        f = make_finding()
+        f.cwe = "CWE-472"
+        out, err = triage_finding(router, f, scope=_lab_policy())
+        self.assertIsNone(err)
+        self.assertTrue(out.ai_review["gate"]["passed"], out.ai_review["gate"]["reasons"])
+        self.assertEqual(out.confidence, "confirmed")
 
 
 if __name__ == "__main__":
