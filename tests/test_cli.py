@@ -28,6 +28,14 @@ class CliTests(unittest.TestCase):
         for provider in ("openai", "anthropic", "gemini", "openrouter", "groq", "deepseek", "ollama", "litellm"):
             self.assertIn(provider, r.stdout)
 
+    def test_missing_recipe_stops_the_scan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scope = Path(tmp) / "scope.json"
+            scope.write_text(json.dumps({"engagement": "t", "targets": ["http://127.0.0.1:9"], "authorized": True, "authorization_note": "own", "allow_local": True}))
+            r = run_cli("scan", "--scope", str(scope), "--recipe", str(Path(tmp) / "typo.json"))
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("cannot read the recipe file", r.stderr)
+
     def test_scope_check_allow_and_deny(self):
         with tempfile.TemporaryDirectory() as tmp:
             scope = Path(tmp) / "scope.json"

@@ -18,7 +18,7 @@ import threading
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import ParseResult, parse_qs, urlparse
 
 PRODUCTS = {
     1: {"id": 1, "name": "Mechanical Keyboard", "price": 49.99, "stock": 10},
@@ -37,6 +37,7 @@ ORDERS = {
 JWT_SECRET = "secret"  # intentionally weak
 REDEEM_CODES = {"GIFT-100": {"amount": 100, "used": False}}
 COUPONS = {"WELCOME10": 10}
+_LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never through a proxy
 SAFE_REDIRECT_TARGETS = {"/dashboard", "/products", "/orders"}
 SAFE_FETCH_HOSTS = {"example.com", "www.example.com"}
 
@@ -414,7 +415,7 @@ class LabHandler(BaseHTTPRequestHandler):
     def _get_safe_fetch(self, qs: dict) -> None:
         # Safe control: strict destination allowlist; nothing is fetched server-side
         url = (qs.get("url") or [""])[0]
-        parsed = urlparse(url)
+        parsed = _split(url)
         if parsed.scheme not in ("http", "https") or (parsed.hostname or "").lower() not in SAFE_FETCH_HOSTS:
             return self._json(400, {"error": "destination not allowed"})
         self._json(200, {"ok": True, "preview": f"allowed destination {parsed.hostname}"})
@@ -486,7 +487,7 @@ class LabHandler(BaseHTTPRequestHandler):
     def _login(self, body) -> None:
         if not isinstance(body, dict):
             return self._json(400, {"error": "json required"})
-        username = body.get("username", "")
+        username = str(body.get("username", ""))
         password = body.get("password", "")
         account = self.state.users.get(username)
         if not account:
@@ -508,7 +509,7 @@ class LabHandler(BaseHTTPRequestHandler):
         user = self._session_user()
         if not user:
             return self._json(401, {"error": "auth required"})
-        code = body.get("code", "")
+        code = str(body.get("code", ""))
         entry = self.state.redeem_codes.get(code)
         if not entry:
             return self._json(404, {"credited": False, "reason": "unknown code"})
@@ -524,10 +525,13 @@ class LabHandler(BaseHTTPRequestHandler):
     def _coupon(self, body) -> None:
         if not isinstance(body, dict):
             return self._json(400, {"error": "json required"})
-        code = body.get("code", "")
+        code = str(body.get("code", ""))
         if code not in COUPONS:
             return self._json(404, {"error": "invalid coupon"})
-        discount = float(body.get("discount", COUPONS[code]))
+        try:
+            discount = float(body.get("discount", COUPONS[code]))
+        except (TypeError, ValueError):
+            return self._json(400, {"error": "invalid discount"})
         # VULNERABLE: client can set the discount amount and stack coupons
         self._json(200, {"ok": True, "code": code, "discount": discount})
 
@@ -546,9 +550,12 @@ class LabHandler(BaseHTTPRequestHandler):
     def _fetch(self, url: str) -> None:
         if not re.match(r"^https?://", url or ""):
             return self._json(400, {"error": "url required"})
-        # VULNERABLE: fetches arbitrary server-side URLs (SSRF)
+        # VULNERABLE: fetches the URL it is given (SSRF). The fixture only ever talks to this machine,
+        # so scanning the lab can never send traffic to somebody else's server.
+        if (_split(url).hostname or "") not in ("127.0.0.1", "localhost"):
+            return self._json(200, {"ok": False, "error": "lab network is offline"})
         try:
-            with urllib.request.urlopen(url, timeout=2) as r:
+            with _LOCAL_OPENER.open(url, timeout=2) as r:
                 data = r.read(2048).decode("utf-8", errors="replace")
             self._json(200, {"ok": True, "content": data})
         except Exception as exc:
@@ -612,6 +619,14 @@ SECURE_VIEWSTATE_PAGE = (
 )
 
 _PHP_NUMERIC_RE = re.compile(r"^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*$")
+
+
+def _split(url: str) -> ParseResult:
+    """urlparse, but an address that cannot be read counts as empty."""
+    try:
+        return urlparse(url)
+    except ValueError:
+        return urlparse("")
 
 
 def _php_truthy(value) -> bool:

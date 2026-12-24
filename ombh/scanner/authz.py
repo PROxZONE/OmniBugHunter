@@ -1,19 +1,13 @@
-"""Authorization checks: IDOR/BOLA, forced browsing, mass assignment, JWT weaknesses."""
+"""Authorization checks driven by the recipe: IDOR/BOLA, forced browsing and mass assignment."""
 
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
-import json
-import time
 from typing import Any
 
-from .. import payloads as payload_lib
-from ..models import Finding, redact_text
+from ..models import Finding
+from .analysis import clean, similarity
 from .base import Check, ScanContext, register
-
-WEAK_JWT_SECRETS = payload_lib.get_payloads("jwt.weak_secrets", limit=None)
+from .scan_utils import full_url
 MASS_ASSIGN_FIELDS = {
     "is_admin": [True, 1, "true"],
     "admin": [True, 1],
@@ -26,33 +20,6 @@ MASS_ASSIGN_FIELDS = {
     "account_type": ["premium", "enterprise"],
     "plan": ["enterprise", "premium"],
 }
-
-
-def _full_url(ctx: ScanContext, url: str) -> str:
-    if url.startswith("http"):
-        return url
-    return ctx.client.origin(ctx.base_url) + (url if url.startswith("/") else "/" + url)
-
-
-def _b64url_decode(part: str) -> bytes:
-    part += "=" * (-len(part) % 4)
-    return base64.urlsafe_b64decode(part.encode())
-
-
-def _b64url_encode(data: bytes) -> str:
-    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
-
-
-def _jwt_claims(token: str) -> tuple[dict, dict, str] | None:
-    parts = token.split(".")
-    if len(parts) != 3:
-        return None
-    try:
-        header = json.loads(_b64url_decode(parts[0]))
-        payload = json.loads(_b64url_decode(parts[1]))
-        return header, payload, parts[2]
-    except Exception:
-        return None
 
 
 @register
@@ -72,7 +39,7 @@ class IdorCheck(Check):
         return [f for f in findings if f is not None]
 
     def _check_idor(self, ctx: ScanContext, item: dict[str, Any]) -> Finding | None:
-        url = _full_url(ctx, item["url"])
+        url = full_url(ctx, item["url"])
         method = item.get("method", "GET").upper()
         owner = item["owner"]
         attacker = item["attacker"]
@@ -80,11 +47,10 @@ class IdorCheck(Check):
         if not owner_resp.ok or owner_resp.status == 0:
             return None
         attacker_resp = ctx.client.request(method, url, identity=attacker, json_body=item.get("json"))
-        if attacker_resp.status == 0 or attacker_resp.status in (401, 403):
+        if not 200 <= attacker_resp.status < 300 or len(attacker_resp.body.strip()) < 2:
             return None
-        if not (200 <= attacker_resp.status < 300):
-            return None
-        if len(attacker_resp.body.strip()) < 2:
+        # A "200 OK, access denied" page is not a leak: the other account must receive the owner's data.
+        if similarity(clean(owner_resp.body), clean(attacker_resp.body)) < 0.8:
             return None
         return Finding(
             title=f"IDOR: identity '{attacker}' can access '{owner}' resource at {item['url']}",
@@ -111,7 +77,7 @@ class IdorCheck(Check):
         )
 
     def _check_forced_url(self, ctx: ScanContext, item: dict[str, Any]) -> Finding | None:
-        url = _full_url(ctx, item["url"])
+        url = full_url(ctx, item["url"])
         identity = item.get("identity")
         resp = ctx.client.request(item.get("method", "GET").upper(), url, identity=identity)
         if 200 <= resp.status < 300 and not any(w in resp.body.lower() for w in item.get("deny_markers", ["access denied", "forbidden"])):
@@ -138,7 +104,7 @@ class IdorCheck(Check):
     def _mass_assignment(self, ctx: ScanContext) -> list[Finding]:
         out: list[Finding] = []
         for item in ctx.recipe.get("mass_assignment", []) or []:
-            url = _full_url(ctx, item["url"])
+            url = full_url(ctx, item["url"])
             method = item.get("method", "PATCH").upper()
             identity = item.get("identity")
             base = dict(item.get("json") or {})
@@ -204,135 +170,4 @@ def _find_reflected(payload: Any, sent: dict[str, Any]) -> tuple[str, Any] | Non
             got = flat.get(key.lower())
             if got == value or str(got).lower() == str(value).lower():
                 return key, value
-    return None
-
-
-@register
-class JwtCheck(Check):
-    name = "jwt"
-    bug_class = "auth.jwt"
-    risk = "active"
-    description = "JWT: alg=none acceptance, weak HS256 secret, expired token acceptance"
-
-    def run(self, ctx: ScanContext) -> list[Finding]:
-        findings: list[Finding] = []
-        tokens: list[str] = list(ctx.guard.policy.tokens)
-        jwt_cfg = ctx.recipe.get("jwt") or {}
-        tokens += list(jwt_cfg.get("tokens") or [])
-        protected = jwt_cfg.get("protected_url")
-        protected_url = _full_url(ctx, protected) if protected else None
-        if not tokens:
-            return findings
-        for token in tokens:
-            parsed = _jwt_claims(token)
-            if not parsed:
-                continue
-            header, payload, signature = parsed
-            alg = header.get("alg", "")
-            exp = payload.get("exp")
-            if isinstance(exp, (int, float)) and exp < time.time() and protected_url:
-                resp = ctx.client.get(protected_url, headers={"Authorization": f"Bearer {token}"})
-                if 200 <= resp.status < 300:
-                    findings.append(
-                        Finding(
-                            title="Expired JWT still accepted",
-                            bug_class="auth.jwt_expired_accepted",
-                            severity="medium",
-                            url=protected_url,
-                            method="GET",
-                            parameter="Authorization",
-                            confidence="confirmed",
-                            description="The supplied JWT has exp in the past; the protected endpoint still returned 200.",
-                            impact="Revoked or expired sessions remain valid indefinitely.",
-                            remediation="Validate exp/nbf in JWT verification middleware.",
-                            cwe="CWE-613",
-                            evidence=[resp.evidence("expired token accepted")],
-                            tags=["jwt", "auth"],
-                        )
-                    )
-            if protected_url and alg.upper() == "NONE":
-                forged = _forge_alg_none(token, payload)
-                resp = ctx.client.get(protected_url, headers={"Authorization": f"Bearer {forged}"})
-                if 200 <= resp.status < 300:
-                    findings.append(
-                        Finding(
-                            title="JWT alg=none accepted: authentication bypass",
-                            bug_class="auth.jwt_alg_none",
-                            severity="critical",
-                            url=protected_url,
-                            method="GET",
-                            parameter="Authorization",
-                            confidence="confirmed",
-                            description="A JWT with header alg=none and an empty signature was accepted by the protected endpoint.",
-                            impact="Anyone can forge tokens for any user, including admins.",
-                            remediation="Pin the accepted algorithm in verification; never accept 'none' or use the token's alg.",
-                            cwe="CWE-347",
-                            cvss_vector="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
-                            evidence=[resp.evidence("forged alg=none token")],
-                            tags=["jwt", "auth_bypass"],
-                        )
-                    )
-            if alg.upper().startswith("HS"):
-                secret = _crack_hs(token, alg)
-                if secret:
-                    findings.append(
-                        Finding(
-                            title=f"JWT signed with weak secret ({secret!r})",
-                            bug_class="auth.jwt_weak_secret",
-                            severity="high",
-                            url=protected_url or ctx.base_url,
-                            method="GET",
-                            parameter="Authorization",
-                            confidence="confirmed",
-                            description=f"The HS256 signature verifies with the common secret {secret!r}, allowing token forgery.",
-                            impact="Attackers can mint valid tokens for any user.",
-                            remediation="Use a long random secret (>= 32 bytes) per environment and rotate it.",
-                            cwe="CWE-521",
-                            cvss_vector="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
-                            evidence=[{"notes": f"offline HMAC check against {len(WEAK_JWT_SECRETS)} common secrets"}],
-                            tags=["jwt", "weak_secret"],
-                        )
-                    )
-            if header.get("alg", "").lower() == "none" and not protected_url:
-                findings.append(
-                    Finding(
-                        title="JWT uses alg=none and has no signature",
-                        bug_class="auth.jwt_alg_none",
-                        severity="high",
-                        url=ctx.base_url,
-                        method="GET",
-                        parameter="Authorization",
-                        confidence="likely",
-                        description="The token header declares alg=none; set recipe.jwt.protected_url to confirm acceptance.",
-                        impact="Potential authentication bypass.",
-                        remediation="Pin algorithm during verification.",
-                        cwe="CWE-347",
-                        evidence=[],
-                        tags=["jwt"],
-                    )
-                )
-        return findings
-
-
-def _forge_alg_none(token: str, payload: dict) -> str:
-    header = _b64url_encode(json.dumps({"alg": "none", "typ": "JWT"}).encode())
-    body = token.split(".")[1]
-    return f"{header}.{body}."
-
-
-def _crack_hs(token: str, alg: str) -> str | None:
-    parts = token.split(".")
-    if len(parts) != 3:
-        return None
-    signing_input = f"{parts[0]}.{parts[1]}".encode()
-    digest = {"HS256": hashlib.sha256, "HS384": hashlib.sha384, "HS512": hashlib.sha512}.get(alg.upper())
-    if not digest:
-        return None
-    try:
-        sig = _b64url_decode(parts[2])
-    except Exception:
-        return None
-    for secret in WEAK_JWT_SECRETS:
-        if hmac.compare_digest(hmac.new(secret.encode(), signing_input, digest).digest(), sig):
-            return secret
     return None

@@ -243,6 +243,8 @@ class ToolRegistry:
                 "recipe_sections": sorted(self.ctx.recipe.keys()),
             }
         if name == "http_probe":
+            if args["method"].upper() not in ("GET", "HEAD", "OPTIONS") and not self.ctx.guard.allows("active"):
+                raise ToolError("the permission in the scope file covers reading only")
             resp = self.ctx.client.request(
                 args["method"].upper(),
                 args["url"],
@@ -266,7 +268,8 @@ class ToolRegistry:
             return {
                 "checks": [
                     {"name": c.name, "risk": c.risk, "bug_class": c.bug_class, "description": c.description}
-                    for c in get_checks(active=True)
+                    for c in get_checks(active=True, intrusive=self.ctx.intrusive)
+                    if not self._missing_permission(c)
                 ]
             }
         if name == "run_check":
@@ -355,6 +358,11 @@ class ToolRegistry:
             return {"finished": True, "summary": args.get("summary", ""), "untested": args.get("untested", [])}
         raise ToolError(f"unhandled tool {name}")
 
+    def _missing_permission(self, check: Any) -> list[str]:
+        """The agent gets no more rights than a scan with the same scope file."""
+        needs = check.needs if check.risk == "safe" else ("active", *check.needs)
+        return [need for need in needs if not self.ctx.guard.allows(need)]
+
     def _run_checks(self, names: list[str]) -> dict[str, Any]:
         _ensure_scanner_loaded()
         from ..scanner.base import get_checks, all_check_names
@@ -363,12 +371,16 @@ class ToolRegistry:
         unknown = [name for name in names if name not in available]
         if unknown:
             raise ToolError(f"unknown check(s) {unknown}; available: {available}")
-        by_name = {c.name: c for c in get_checks(active=True)}
+        by_name = {c.name: c for c in get_checks(active=True, intrusive=self.ctx.intrusive)}
         out: list[dict[str, Any]] = []
         for check_name in names:
             check = by_name.get(check_name)
             if check is None:
-                out.append({"check": check_name, "error": f"check {check_name!r} not available"})
+                out.append({"check": check_name, "error": f"check {check_name!r} can change data and needs a hunt started with --intrusive"})
+                continue
+            missing = self._missing_permission(check)
+            if missing:
+                out.append({"check": check_name, "error": f"the permission in the scope file does not cover: {', '.join(missing)}"})
                 continue
             try:
                 found = check.run(self.ctx) or []
@@ -376,7 +388,7 @@ class ToolRegistry:
                 out.append({"check": check_name, "error": f"{type(exc).__name__}: {exc}"})
                 continue
             for f in found:
-                f.source = self.source_label
+                f.source, f.check = self.source_label, check.name
             added = self.store.extend(found)
             out.append(
                 {
@@ -399,7 +411,10 @@ class ToolRegistry:
 
 
 def assistant_tool_call_message(resp: LLMResponse) -> dict[str, Any]:
+    # Claude wants its own answer back unchanged, thinking blocks included.
+    own = {"provider_content": resp.raw["content"]} if resp.provider == "anthropic" and resp.raw.get("content") else {}
     return {
+        **own,
         "role": "assistant",
         "content": resp.text or "",
         "tool_calls": [

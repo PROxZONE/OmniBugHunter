@@ -1,0 +1,355 @@
+{
+ "version": 1,
+ "pack": "web-servers",
+ "signatures": [
+  {
+   "id": "apache-server-info",
+   "paths": [
+    "/server-info"
+   ],
+   "title": "Apache server-info page is public",
+   "severity": "medium",
+   "class": "exposure.framework_debug",
+   "body": [
+    "Apache Server Information|<dt><strong>Server Settings"
+   ],
+   "product": "apache-httpd"
+  },
+  {
+   "id": "apache-balancer-manager",
+   "paths": [
+    "/balancer-manager"
+   ],
+   "title": "Apache load balancer manager is public",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "Load Balancer Manager for|<h1>Load Balancer Manager"
+   ],
+   "product": "apache-httpd"
+  },
+  {
+   "id": "apache-default-page",
+   "paths": [
+    "/"
+   ],
+   "title": "Apache default page: server is not configured",
+   "severity": "info",
+   "class": "misconfig.default_page",
+   "body": [
+    "<title>(?:Apache2 [\\w ]*Default Page|Test Page for the (?:Apache )?HTTP Server|HTTP Server Test Page)|<h1>It works!</h1>"
+   ],
+   "product": "apache-httpd"
+  },
+  {
+   "id": "nginx-status",
+   "paths": [
+    "/nginx_status",
+    "/stub_status",
+    "/basic_status",
+    "/status"
+   ],
+   "title": "nginx status page is public",
+   "severity": "low",
+   "class": "exposure.framework_debug",
+   "body": [
+    "Active connections:\\s*\\d+\\s+server accepts handled requests"
+   ],
+   "product": "nginx"
+  },
+  {
+   "id": "nginx-default-page",
+   "paths": [
+    "/"
+   ],
+   "title": "nginx default page: server is not configured",
+   "severity": "info",
+   "class": "misconfig.default_page",
+   "body": [
+    "<title>Welcome to nginx!</title>"
+   ],
+   "product": "nginx"
+  },
+  {
+   "id": "nginx-vts",
+   "paths": [
+    "/vts_status",
+    "/nginx-vts-status"
+   ],
+   "title": "nginx traffic status module is public",
+   "severity": "low",
+   "class": "exposure.framework_debug",
+   "body": [
+    "nginx vhost traffic status|hostZones"
+   ],
+   "product": "nginx"
+  },
+  {
+   "id": "nginx-plus-api",
+   "paths": [
+    "/api/9/nginx",
+    "/api/8/nginx",
+    "/api/6/nginx"
+   ],
+   "title": "NGINX Plus API is public",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"ppid\"\\s*:|\"build\"\\s*:\\s*\"nginx-plus"
+   ],
+   "product": "nginx",
+   "version": "\"version\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "iis-default-page",
+   "paths": [
+    "/"
+   ],
+   "title": "IIS default page: server is not configured",
+   "severity": "info",
+   "class": "misconfig.default_page",
+   "body": [
+    "<title>IIS Windows(?: Server)?</title>|<title>Microsoft Internet Information Services|iisstart\\.(?:png|htm)"
+   ],
+   "product": "iis"
+  },
+  {
+   "id": "iis-shortname",
+   "paths": [
+    "/*~1*/.aspx"
+   ],
+   "title": "IIS answers short-name wildcards",
+   "severity": "info",
+   "class": "misconfig.server",
+   "body": [
+    "Error Code</th><td>0x00000000"
+   ],
+   "status": [
+    404
+   ],
+   "product": "iis"
+  },
+  {
+   "id": "haproxy-stats",
+   "paths": [
+    "/haproxy?stats",
+    "/haproxy_stats",
+    "/stats",
+    "/admin?stats"
+   ],
+   "title": "HAProxy statistics page is public",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "Statistics Report for HAProxy|HAProxy version"
+   ],
+   "product": "haproxy",
+   "version": "HAProxy version ([\\d.]+)"
+  },
+  {
+   "id": "traefik-dashboard",
+   "paths": [
+    "/dashboard/",
+    "/api/rawdata"
+   ],
+   "title": "Traefik dashboard is public",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>Traefik</title>|\\\"routers\\\"\\s*:\\s*\\{.*\\\"entryPoints\\\""
+   ],
+   "product": "traefik"
+  },
+  {
+   "id": "envoy-admin",
+   "paths": [
+    "/server_info"
+   ],
+   "title": "Envoy admin interface is public",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"hot_restart_version\"|\"command_line_options\""
+   ],
+   "product": "envoy"
+  },
+  {
+   "id": "caddy-admin",
+   "paths": [
+    "/config/"
+   ],
+   "title": "Caddy admin API is public",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"admin\"\\s*:|\"apps\"\\s*:\\s*\\{\\s*\"http\""
+   ],
+   "product": "caddy"
+  },
+  {
+   "id": "php-fpm-status",
+   "paths": [
+    "/fpm-status",
+    "/php-fpm-status",
+    "/status?full"
+   ],
+   "title": "PHP-FPM status page is public",
+   "severity": "medium",
+   "class": "exposure.framework_debug",
+   "body": [
+    "pool:\\s+\\S+\\s+process manager:"
+   ],
+   "product": "php"
+  },
+  {
+   "id": "phpinfo-other",
+   "paths": [
+    "/info.php",
+    "/php.php",
+    "/test.php",
+    "/i.php",
+    "/php_info.php",
+    "/_phpinfo.php"
+   ],
+   "title": "phpinfo() page is public",
+   "severity": "medium",
+   "class": "exposure.framework_debug",
+   "body": [
+    "<title>(?:PHP [\\d.]+ - )?phpinfo\\(\\)</title>"
+   ],
+   "product": "php",
+   "version": "PHP Version (?:</td><td class=\\\"v\\\">)?([\\d.]+)"
+  },
+  {
+   "id": "opcache-gui",
+   "paths": [
+    "/opcache.php",
+    "/apcu.php",
+    "/apc.php",
+    "/ocp.php"
+   ],
+   "title": "PHP cache control page is public",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "APCu? INFO|opcache_get_status|OPcache (?:Status|Control)"
+   ],
+   "product": "php"
+  },
+  {
+   "id": "varnish-debug",
+   "paths": [
+    "/varnish-stat"
+   ],
+   "title": "Varnish statistics are public",
+   "severity": "low",
+   "class": "exposure.framework_debug",
+   "body": [
+    "MAIN\\.uptime"
+   ]
+  },
+  {
+   "id": "directory-listing",
+   "paths": [
+    "/",
+    "/uploads/",
+    "/files/",
+    "/backup/",
+    "/backups/",
+    "/images/",
+    "/assets/",
+    "/static/",
+    "/media/",
+    "/documents/",
+    "/docs/",
+    "/downloads/",
+    "/logs/",
+    "/log/",
+    "/tmp/",
+    "/data/",
+    "/includes/",
+    "/cgi-bin/"
+   ],
+   "title": "Folder contents are listed",
+   "severity": "low",
+   "class": "exposure.directory_listing",
+   "body": [
+    "<title>Index of /|<h1>Index of /|<title>Directory listing for /|\\[To Parent Directory\\]|<title>[^<]* - /[^<]*</title>.*\\[To Parent Directory\\]"
+   ]
+  },
+  {
+   "id": "apache-41773",
+   "paths": [
+    "/icons/.%2e/%2e%2e/%2e%2e/%2e%2e/%2e%2e/etc/passwd"
+   ],
+   "title": "Apache HTTP Server path traversal (CVE-2021-41773)",
+   "severity": "critical",
+   "class": "component.known_vulnerability",
+   "body": [
+    "root:[^:]*:0:0:"
+   ],
+   "risk": "active",
+   "tags": [
+    "cve-2021-41773"
+   ],
+   "cwe": "CWE-22",
+   "product": "apache-httpd"
+  },
+  {
+   "id": "apache-42013",
+   "paths": [
+    "/icons/.%%32%65/.%%32%65/.%%32%65/.%%32%65/.%%32%65/etc/passwd"
+   ],
+   "title": "Apache HTTP Server path traversal (CVE-2021-42013)",
+   "severity": "critical",
+   "class": "component.known_vulnerability",
+   "body": [
+    "root:[^:]*:0:0:"
+   ],
+   "risk": "active",
+   "tags": [
+    "cve-2021-42013"
+   ],
+   "cwe": "CWE-22",
+   "product": "apache-httpd"
+  },
+  {
+   "id": "nginx-alias-traversal",
+   "paths": [
+    "/static../.git/HEAD",
+    "/assets../.git/HEAD",
+    "/media../.git/HEAD",
+    "/images../.git/HEAD",
+    "/js../.git/HEAD",
+    "/css../.git/HEAD"
+   ],
+   "title": "nginx alias path traversal",
+   "severity": "high",
+   "class": "injection.path_traversal",
+   "body": [
+    "\\Aref: refs/"
+   ],
+   "risk": "active",
+   "cwe": "CWE-22",
+   "product": "nginx"
+  },
+  {
+   "id": "http-sys-options",
+   "paths": [
+    "/"
+   ],
+   "title": "WebDAV is enabled",
+   "severity": "low",
+   "class": "misconfig.server",
+   "method": "OPTIONS",
+   "headers": [
+    "(?mi)^dav: 1|^allow:.*\\bPROPFIND\\b"
+   ],
+   "status": [
+    200,
+    204,
+    207
+   ]
+  }
+ ]
+}

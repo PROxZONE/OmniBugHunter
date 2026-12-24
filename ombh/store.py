@@ -115,6 +115,10 @@ class FindingsStore:
                 added += 1
         return added
 
+    def remove(self, ids: Iterable[str]) -> None:
+        for finding_id in list(ids):
+            self._findings.pop(finding_id, None)
+
     def all(self) -> list[Finding]:
         return sorted(self._findings.values(), key=lambda f: (-_rank(f.severity), f.bug_class, f.url))
 

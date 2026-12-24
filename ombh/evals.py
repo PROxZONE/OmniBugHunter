@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from .ai.triage import triage_findings, validate_triage
+from .ai.triage import triage_findings
 from .ai.providers import ModelRouter
 from .lab.app import make_jwt, make_server
 from .models import SEVERITY_ORDER, Finding
@@ -51,7 +51,7 @@ def build_lab_policy(base_url: str) -> ScopePolicy:
         authorization_note="local deliberately vulnerable lab fixture (owned test target)",
         allow_local=True,
         max_rps=100,
-        max_requests=4000,
+        max_requests=20000,
         timeout=8,
         identities={
             "alice": {"headers": {"X-Session": "token-alice"}},
@@ -188,7 +188,7 @@ def run_eval(
             },
         }
         if llm_models:
-            router = ModelRouter(llm_models, max_tokens=900, cost_limit_usd=LLM_COST_LIMIT_USD)
+            router = ModelRouter(llm_models, max_tokens=2048, cost_limit_usd=LLM_COST_LIMIT_USD)
             t0 = time.monotonic()
             tri = triage_findings(router, result.findings, log=log, scope=policy)
             elapsed = (time.monotonic() - t0) * 1000

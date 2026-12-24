@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any
 
 from .loader import DEFAULT_PLAYBOOKS_DIR, PACKAGE_ROOT, load_skills, skill_files
-from .schema import FrontMatterError, parse_front_matter
 from .store import cluster_duplicates, content_hash
 
 EXPECTED_DOMAINS = (

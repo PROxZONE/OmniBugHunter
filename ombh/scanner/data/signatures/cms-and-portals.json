@@ -1,0 +1,311 @@
+{
+ "version": 1,
+ "pack": "cms-and-portals",
+ "signatures": [
+  {
+   "id": "wordpress",
+   "paths": [
+    "/wp-login.php",
+    "/readme.html"
+   ],
+   "title": "WordPress is used",
+   "severity": "info",
+   "class": "technology.detected",
+   "body": [
+    "wp-submit|<title>WordPress &rsaquo; ReadMe|WordPress</a>"
+   ],
+   "product": "wordpress",
+   "version": "<br />\\s*Version ([\\d.]+)"
+  },
+  {
+   "id": "wordpress-users",
+   "paths": [
+    "/wp-json/wp/v2/users",
+    "/?rest_route=/wp/v2/users"
+   ],
+   "title": "WordPress user names are public",
+   "severity": "low",
+   "class": "auth.enumeration",
+   "body": [
+    "\"slug\"\\s*:.*\"avatar_urls\""
+   ],
+   "product": "wordpress",
+   "cwe": "CWE-203"
+  },
+  {
+   "id": "wordpress-xmlrpc",
+   "paths": [
+    "/xmlrpc.php"
+   ],
+   "title": "WordPress XML-RPC is active",
+   "severity": "info",
+   "class": "misconfig.server",
+   "body": [
+    "XML-RPC server accepts POST requests only"
+   ],
+   "status": [
+    405,
+    200
+   ],
+   "product": "wordpress"
+  },
+  {
+   "id": "drupal",
+   "paths": [
+    "/CHANGELOG.txt",
+    "/core/CHANGELOG.txt",
+    "/user/login"
+   ],
+   "title": "Drupal is used",
+   "severity": "info",
+   "class": "technology.detected",
+   "any": [
+    "(?m)^Drupal \\d+\\.\\d+"
+   ],
+   "headers_any": [
+    "(?mi)^x-(?:generator: Drupal|drupal-)"
+   ],
+   "product": "drupal",
+   "version": "(?m)^Drupal ([\\d.]+),"
+  },
+  {
+   "id": "joomla",
+   "paths": [
+    "/administrator/manifests/files/joomla.xml",
+    "/language/en-GB/en-GB.xml"
+   ],
+   "title": "Joomla is used",
+   "severity": "info",
+   "class": "technology.detected",
+   "body": [
+    "<(?:extension|metafile)[\\s\\S]*Joomla"
+   ],
+   "product": "joomla",
+   "version": "<version>([\\d.]+)</version>"
+  },
+  {
+   "id": "joomla-config-leak",
+   "paths": [
+    "/api/index.php/v1/config/application?public=true"
+   ],
+   "title": "Joomla gives away its database password (CVE-2023-23752)",
+   "severity": "critical",
+   "class": "component.known_vulnerability",
+   "body": [
+    "\"type\"\\s*:\\s*\"application\".*\"(?:dbtype|host|user|password)\""
+   ],
+   "risk": "active",
+   "tags": [
+    "cve-2023-23752"
+   ],
+   "cwe": "CWE-284",
+   "product": "joomla",
+   "mask": true
+  },
+  {
+   "id": "typo3",
+   "paths": [
+    "/typo3/",
+    "/typo3/index.php"
+   ],
+   "title": "TYPO3 login is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "TYPO3 CMS Login|typo3-login"
+   ],
+   "product": "typo3"
+  },
+  {
+   "id": "magento",
+   "paths": [
+    "/magento_version",
+    "/admin/"
+   ],
+   "title": "Magento is used",
+   "severity": "info",
+   "class": "technology.detected",
+   "body": [
+    "Magento/[\\d.]+"
+   ],
+   "product": "magento",
+   "version": "Magento/([\\d.]+)"
+  },
+  {
+   "id": "moodle",
+   "paths": [
+    "/login/index.php",
+    "/lib/upgrade.txt"
+   ],
+   "title": "Moodle is used",
+   "severity": "info",
+   "class": "technology.detected",
+   "body": [
+    "content=\\\"moodle|This files describes API changes in core libraries"
+   ],
+   "product": "moodle",
+   "version": "=== ([\\d.]+) ==="
+  },
+  {
+   "id": "liferay",
+   "paths": [
+    "/api/jsonws",
+    "/web/guest"
+   ],
+   "title": "Liferay web services are public",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>json-web-services-api</title>|Liferay"
+   ],
+   "headers_any": [
+    "(?mi)^liferay-portal:"
+   ],
+   "product": "liferay",
+   "version": "Liferay (?:Community Edition |Digital Experience )?Portal ([\\d.]+)"
+  },
+  {
+   "id": "dnn",
+   "paths": [
+    "/DesktopModules/",
+    "/Portals/0/",
+    "/Default.aspx"
+   ],
+   "title": "DotNetNuke is used",
+   "severity": "info",
+   "class": "technology.detected",
+   "body": [
+    "DotNetNuke|dnn_ctr|/Portals/_default/"
+   ],
+   "product": "dnn"
+  },
+  {
+   "id": "sitecore",
+   "paths": [
+    "/sitecore/login",
+    "/sitecore/login/default.aspx"
+   ],
+   "title": "Sitecore login is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>(?:Sitecore|Welcome to Sitecore)|sitecore/shell"
+   ],
+   "product": "sitecore"
+  },
+  {
+   "id": "umbraco",
+   "paths": [
+    "/umbraco"
+   ],
+   "title": "Umbraco login is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>Umbraco|umbraco-login|Umbraco\\.Sys"
+   ],
+   "product": "umbraco"
+  },
+  {
+   "id": "kentico",
+   "paths": [
+    "/CMSPages/logon.aspx",
+    "/admin/CMSAdministration.aspx"
+   ],
+   "title": "Kentico login is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "Kentico"
+   ],
+   "product": "kentico"
+  },
+  {
+   "id": "ckan",
+   "paths": [
+    "/api/3/action/status_show"
+   ],
+   "title": "CKAN open-data portal is used",
+   "severity": "info",
+   "class": "technology.detected",
+   "body": [
+    "\"ckan_version\"\\s*:"
+   ],
+   "product": "ckan",
+   "version": "\"ckan_version\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "dspace",
+   "paths": [
+    "/server/api",
+    "/xmlui/"
+   ],
+   "title": "DSpace repository is used",
+   "severity": "info",
+   "class": "technology.detected",
+   "body": [
+    "\"dspaceVersion\"\\s*:|DSpace"
+   ],
+   "product": "dspace",
+   "version": "\"dspaceVersion\"\\s*:\\s*\"DSpace ([\\d.]+)"
+  },
+  {
+   "id": "alfresco",
+   "paths": [
+    "/share/page/",
+    "/alfresco/api/-default-/public/alfresco/versions/1/probes/-ready-"
+   ],
+   "title": "Alfresco is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "Alfresco (?:&raquo;|Share|&#187;)|readyProbe"
+   ],
+   "product": "alfresco"
+  },
+  {
+   "id": "confluence",
+   "paths": [
+    "/login.action",
+    "/confluence/login.action"
+   ],
+   "title": "Confluence is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "ajs-version-number"
+   ],
+   "product": "confluence",
+   "version": "ajs-version-number\\\" content=\\\"([\\d.]+)"
+  },
+  {
+   "id": "jira",
+   "paths": [
+    "/rest/api/2/serverInfo",
+    "/jira/rest/api/2/serverInfo"
+   ],
+   "title": "Jira is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"serverTitle\"\\s*:|\"deploymentType\"\\s*:"
+   ],
+   "product": "jira",
+   "version": "\"version\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "jira-users",
+   "paths": [
+    "/rest/api/2/user/picker?query=a",
+    "/secure/ManageFilters.jspa?filterView=popular"
+   ],
+   "title": "Jira gives data to anonymous visitors",
+   "severity": "medium",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"users\"\\s*:\\s*\\[\\s*\\{|<title>Manage Filters"
+   ],
+   "product": "jira"
+  }
+ ]
+}

@@ -171,7 +171,6 @@ def _duplicate_key_steps(flow: dict[str, Any], field_name: str, tampered_value: 
     for step in steps:
         if "json" in step and any(p[-1].lower() == field_name.lower() for p, _, _ in _walk(step["json"])):
             body = step.pop("json")
-            rendered = json.dumps(body)
             real = _find_fields(body, [field_name])
             if real:
                 orig = real[0][1]
@@ -274,7 +273,6 @@ class BusinessFlowRunner:
             if last is None or not result.accepted:
                 continue
             tampered_total = result.total
-            echo = any(self._responds_echo(r, field) for r in result.responses)
             accepted_price = _echoed_value(result.responses, field)
             if base_total is not None and base_total > 0:
                 cheaper = tampered_total is not None and tampered_total < base_total * 0.9
@@ -430,7 +428,8 @@ class BusinessFlowRunner:
         fields = self._fields_in_flow(self.currency_fields)
         if not fields:
             return
-        result = _run_flow(self.ctx, self.flow, _tamper_currency(None, {f.lower() for f in fields}))
+        hints = {f.lower() for f in fields}
+        result = _run_flow(self.ctx, self.flow, lambda steps: _tamper_currency(steps, hints))
         last = result.responses[-1] if result.responses else None
         if last is None or not result.accepted:
             return

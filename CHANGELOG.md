@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- **34 new checks, now 67.** Access control (`bola`, `bola_write`, `hidden_fields`, `missing_auth`, `forbidden_bypass`, `verb_tampering`), injection (`code_injection`, `xpath`, `stored_xss`, `dom_xss`, `ssi_esi`, `log4shell`, `unsafe_deserialization`, `llm_injection`), servers and network (`server_software`, `signatures`, `services`, `tls`, `domain`, `takeover`, `security_txt`, `templates`), browser side (`vulnerable_js`, `resource_integrity`, `source_maps`, `jsonp`, `websocket_origin`), caches and recovery (`cache_poisoning`, `cache_deception`, `reset_poisoning`, `file_upload`), and `graphql_settings`, `secrets`, `sensitive_data`.
+- **Web server and app server testing:** 49 products with version rules and end-of-support dates, 208 signatures for consoles, open services and leaked files, and service checks on the ports listed in the scope file.
+- **Government mode:** scans of public bodies need a named permission, run with gentle limits under a public policy, and stop at personal data. `ombh programs` lists 39 official programs and writes scope files for them or for your own systems.
+- **Scan history** in SQLite with `ombh history` and `ombh diff --fail-on-new`.
+- **Reports:** one-file HTML report, disclosure report (`--format vdp`), and `ombh compliance` for OWASP Top 10:2025 and NIST SP 800-53.
+- **Vulnerability data:** CISA Known Exploited Vulnerabilities and retire.js, refreshed with `ombh intel update`. Import of simple nuclei templates with `ombh templates import`.
+- **Scope file:** `ports`, `program`, `window`, `contact`, `headers`, `oob`, `workers`, `proxy`, `verify_tls`. Scan options `--depth`, `--intrusive`, `--skip`, `--html`, `--no-history`.
+- **Recipe file:** `seeds`, `endpoints`, `upload`, `password_reset`, `llm`, `websocket`, `targets`.
+- **Second practice site**, a public-service portal: `ombh lab --site agency`, with `--safe` for a fixed twin.
+- **Outside benchmarks** in `evals/external/`: OWASP Benchmark for Python, DSVW and VAmPI.
+- Agent playbooks `api`, `servers` and `government`, `ombh checks`, and documentation pages for every topic.
+
+### Changed
+
+- Injection checks need proof (a solved random calculation, a repeated true/false difference, a measured delay or a callback) and test JSON values, path segments, cookies and headers as well.
+- Missing files are recognised by the site's own "not found" page, so sites that answer 200 to everything no longer cause false alarms.
+- The AI agent can only run checks that the permission in the scope file covers.
+- The default Claude model is `claude-sonnet-5-6`, because the former default was retired.
+- A recipe file that cannot be read now stops the scan. Before, the scan went on without it.
+- The comparison with Claude-BugHunter in the README contained mistakes and was corrected.
+
+### Added earlier in this version
+
 - Defensive skills framework: 200 structured playbooks across 20 domains (`ombh/playbooks/<Domain>/*.md`) with YAML front matter, fixed guidance sections and a manifest with SHA-256 hashes.
 - Zero-dependency `ombh/skills/` package: strict front-matter schema parser, corpus loader with `--skills-dir`/`OMBH_SKILLS_DIR`/XDG config resolution, offline IDF-weighted auto-router, validation gate (structure, schema, duplicates, manifest integrity, offensive-content scan, zero-dependency import/pyproject check), atomic store with timestamped backups/rollback and near-duplicate clustering, authoring workspace initializer and multi-harness exporter (Claude Code, Codex, OpenCode, Hermes, AntiGravity).
 - CLI: `ombh doctor`, `ombh skills list|show|route|validate|export|rollback|duplicates|init` with `--json`, `--dry-run` and `--check`, and `ombh init` engagement scaffolding.
@@ -26,6 +49,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Script text inside a redirect answer is no longer reported as XSS, because browsers never show that page.
+- A page that only refuses line breaks is not mistaken for unsafe deserialization.
+- A passive-only permission is now enforced for `--active` and for every check the AI agent starts.
+- Triage asks for enough output tokens, so answers of models that think first are not cut off.
 - Reduced false positives: SQL error fallback requires a literal "syntax error"; reflected payload text no longer matches NoSQL error signatures.
 
 ## [1.0.0] - 2026-12-20

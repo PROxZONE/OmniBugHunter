@@ -197,7 +197,7 @@ def build_triage_messages(finding: Finding, template=None) -> list[dict[str, Any
 def triage_finding(router: ModelRouter, finding: Finding, template=None, scope: Any = None) -> tuple[Finding, str | None]:
     messages = build_triage_messages(finding, template)
     try:
-        obj, resp = router.complete_json(messages, max_tokens=900)
+        obj, resp = router.complete_json(messages, max_tokens=2048)
     except LLMFormatError as exc:
         return finding, f"{finding.id}: invalid JSON: {exc}"
     except LLMError as exc:
@@ -207,7 +207,7 @@ def triage_finding(router: ModelRouter, finding: Finding, template=None, scope: 
         messages.append({"role": "assistant", "content": json.dumps(obj)})
         messages.append({"role": "user", "content": f"The JSON failed schema validation ({reason}). Return the corrected JSON object only."})
         try:
-            obj, resp = router.complete_json(messages, max_tokens=900)
+            obj, resp = router.complete_json(messages, max_tokens=2048)
             ok, reason = validate_triage(obj)
         except LLMError as exc:
             return finding, f"{finding.id}: {exc}"

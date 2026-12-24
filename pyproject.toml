@@ -9,7 +9,7 @@ description = "Model-agnostic autonomous bug-hunting engine: deterministic scann
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSES/*"]
 authors = [{ name = "PROxZONE" }]
 keywords = ["bug-bounty", "security", "llm", "pentest", "appsec"]
 classifiers = [
@@ -43,7 +43,7 @@ ombh = "ombh.cli:main"
 include = ["ombh*"]
 
 [tool.setuptools.package-data]
-ombh = ["py.typed", "prompts/*.md", "prompts/playbooks/*.md", "prompts/playbooks/*/*.md", "playbooks/*/*.md", "playbooks/manifest.json"]
+ombh = ["py.typed", "prompts/*.md", "prompts/playbooks/*.md", "prompts/playbooks/*/*.md", "playbooks/*/*.md", "playbooks/manifest.json", "gov/*.json", "intel/*.json", "scanner/data/*.txt", "scanner/data/signatures/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

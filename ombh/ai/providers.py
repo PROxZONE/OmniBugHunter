@@ -46,7 +46,7 @@ class ProviderSpec:
 
 PROVIDERS: dict[str, ProviderSpec] = {
     "openai": ProviderSpec("openai", "openai", ("OPENAI_API_KEY",), "https://api.openai.com/v1", "gpt-4o-mini"),
-    "anthropic": ProviderSpec("anthropic", "anthropic", ("ANTHROPIC_API_KEY",), "https://api.anthropic.com", "claude-sonnet-4-5"),
+    "anthropic": ProviderSpec("anthropic", "anthropic", ("ANTHROPIC_API_KEY",), "https://api.anthropic.com", "claude-sonnet-5-6"),
     "gemini": ProviderSpec("gemini", "gemini", ("GEMINI_API_KEY", "GOOGLE_API_KEY"), "https://generativelanguage.googleapis.com", "gemini-2.0-flash"),
     "openrouter": ProviderSpec("openrouter", "openai", ("OPENROUTER_API_KEY",), "https://openrouter.ai/api/v1", "openrouter/auto"),
     "groq": ProviderSpec("groq", "openai", ("GROQ_API_KEY",), "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
@@ -67,6 +67,14 @@ PRICING: dict[str, tuple[float, float]] = {
     "gpt-4.1": (2.0, 8.0),
     "gpt-5-mini": (0.25, 2.0),
     "gpt-5": (1.25, 10.0),
+    "claude-fable-5-2": (8.0, 40.0),
+    "claude-opus-5-6": (4.0, 20.0),
+    "claude-opus-5-5": (4.0, 20.0),
+    "claude-sonnet-5-6": (2.0, 10.0),
+    "claude-sonnet-5-5": (2.0, 10.0),
+    "claude-sonnet-4-6": (3.0, 15.0),
+    "claude-haiku-5-5": (0.10, 0.50),
+    "claude-haiku-4-5": (1.0, 5.0),
     "claude-3-5-haiku-latest": (0.80, 4.0),
     "claude-3-5-sonnet-latest": (3.0, 15.0),
     "claude-sonnet-4-5": (3.0, 15.0),
@@ -114,7 +122,7 @@ def list_providers() -> list[dict[str, Any]]:
 
 
 def parse_model_spec(spec: str) -> tuple[str, str]:
-    """'anthropic:claude-sonnet-4-5' -> ('anthropic', 'claude-sonnet-4-5').
+    """'anthropic:claude-sonnet-5-6' -> ('anthropic', 'claude-sonnet-5-6').
     Bare model names are inferred from the prefix."""
     if ":" in spec:
         provider, model = spec.split(":", 1)
@@ -384,15 +392,17 @@ class ModelRouter:
     def _call_anthropic(self, spec, model, messages, tools, response_format, max_tokens, temperature):
         key = self._key(spec)
         if not key:
-            raise _FatalProviderError(f"anthropic: missing ANTHROPIC_API_KEY")
+            raise _FatalProviderError("anthropic: missing ANTHROPIC_API_KEY")
         system_parts = [m["content"] for m in messages if m.get("role") == "system"]
         converted = _to_anthropic_messages(messages)
         body: dict[str, Any] = {
             "model": model,
             "max_tokens": max_tokens,
-            "temperature": temperature,
-            "messages": converted,
+            "messages": converted,  # no temperature: current Claude models refuse requests that set it
         }
+        if re.match(r"claude-(?:opus|sonnet|haiku|fable)-5", model):
+            # These models think before they answer, and thinking counts against max_tokens.
+            body["output_config"] = {"effort": "low" if max_tokens < 2048 else "medium"}
         if system_parts:
             body["system"] = "\n\n".join(str(s) for s in system_parts)
         if tools:
@@ -403,6 +413,8 @@ class ModelRouter:
         if response_format == "json":
             body["system"] = (body.get("system", "") + "\nReturn ONLY a valid JSON object.").strip()
         data = self._post(f"{spec.base_url.rstrip('/')}/v1/messages", {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"}, body, "anthropic")
+        if data.get("stop_reason") == "refusal":
+            raise _FatalProviderError(f"anthropic: {model} declined this request")
         texts, tool_calls = [], []
         for block in data.get("content") or []:
             if block.get("type") == "text":
@@ -548,7 +560,9 @@ def _to_anthropic_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any
         role = m.get("role")
         if role == "system":
             continue
-        if role == "assistant" and m.get("tool_calls"):
+        if role == "assistant" and m.get("provider_content"):
+            out.append({"role": "assistant", "content": m["provider_content"]})
+        elif role == "assistant" and m.get("tool_calls"):
             blocks = []
             if m.get("content"):
                 blocks.append({"type": "text", "text": m["content"]})
@@ -674,7 +688,7 @@ def extract_json(text: str) -> dict[str, Any] | None:
 
 
 def _trim_message(m: dict[str, Any]) -> dict[str, Any]:
-    out = dict(m)
+    out = {k: v for k, v in m.items() if k != "provider_content"}
     if isinstance(out.get("content"), str) and len(out["content"]) > 4000:
         out["content"] = out["content"][:4000] + "... <trimmed>"
     return out

@@ -16,6 +16,7 @@ from ombh.ai.providers import (
     extract_json,
     parse_model_spec,
 )
+from ombh.ai.tools import assistant_tool_call_message
 
 
 class HttpErrorBody:
@@ -109,6 +110,25 @@ class ProviderTransportTests(unittest.TestCase):
         self.assertEqual(call["body"]["messages"][2]["content"][0]["type"], "tool_result")
         self.assertEqual(resp.text, "thinking")
         self.assertEqual(resp.tool_calls[0]["arguments"], {"limit": 5})
+
+    def test_current_claude_models(self):
+        content = [{"type": "thinking", "thinking": "", "signature": "sig"}, {"type": "tool_use", "id": "t1", "name": "list_endpoints", "input": {}}]
+        answers = [{"content": content, "usage": {"input_tokens": 1_000_000, "output_tokens": 0}, "stop_reason": "tool_use"}, {"content": [{"type": "text", "text": "done"}], "stop_reason": "end_turn"}]
+        router, calls = self._router(answers, ["anthropic:claude-sonnet-5-6"], env={"ANTHROPIC_API_KEY": "k"})
+        messages = [{"role": "user", "content": "go"}]
+        first = router.complete(messages)
+        self.assertEqual((first.cost_usd, first.cost_known), (2.0, True))
+        messages += [assistant_tool_call_message(first), {"role": "tool", "tool_call_id": "t1", "content": "{}"}]
+        router.complete(messages)
+        for call in calls:
+            self.assertNotIn("temperature", call["body"])
+            self.assertIn("effort", call["body"]["output_config"])
+        self.assertEqual(calls[1]["body"]["messages"][1], {"role": "assistant", "content": content})
+
+    def test_declined_request_goes_to_the_next_model(self):
+        answers = [{"content": [], "stop_reason": "refusal"}, {"choices": [{"message": {"content": "ok"}}]}]
+        router, _ = self._router(answers, ["anthropic:claude-sonnet-5-6", "openai:gpt-4o-mini"], env={"ANTHROPIC_API_KEY": "k", "OPENAI_API_KEY": "k"})
+        self.assertEqual(router.complete([{"role": "user", "content": "go"}]).provider, "openai")
 
     def test_gemini_request_format(self):
         response = {

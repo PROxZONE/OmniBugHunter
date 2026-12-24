@@ -1,0 +1,480 @@
+{
+ "version": 1,
+ "pack": "government-systems",
+ "signatures": [
+  {
+   "id": "geoserver",
+   "paths": [
+    "/geoserver/web/",
+    "/geoserver/index.html"
+   ],
+   "title": "GeoServer is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>GeoServer|GeoServer: Welcome"
+   ],
+   "product": "geoserver",
+   "version": "GeoServer(?:</span>)? (?:version )?([\\d.]+)"
+  },
+  {
+   "id": "geoserver-version",
+   "paths": [
+    "/geoserver/ows?service=WFS&version=1.0.0&request=GetCapabilities",
+    "/geoserver/rest/about/version.json"
+   ],
+   "title": "GeoServer map services are public",
+   "severity": "info",
+   "class": "exposure.api_docs",
+   "body": [
+    "GeoServer|\\\"@name\\\"\\s*:\\s*\\\"GeoServer"
+   ],
+   "product": "geoserver",
+   "version": "\"@name\"\\s*:\\s*\"GeoServer\".*?\"Version\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "arcgis",
+   "paths": [
+    "/arcgis/rest/services?f=json",
+    "/server/rest/services?f=json"
+   ],
+   "title": "ArcGIS service list is public",
+   "severity": "info",
+   "class": "exposure.api_docs",
+   "body": [
+    "\"currentVersion\"\\s*:.*\"(?:folders|services)\""
+   ],
+   "product": "arcgis",
+   "version": "\"currentVersion\"\\s*:\\s*([\\d.]+)"
+  },
+  {
+   "id": "arcgis-admin",
+   "paths": [
+    "/arcgis/admin/",
+    "/arcgis/manager/",
+    "/server/admin/"
+   ],
+   "title": "ArcGIS Server administration is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "ArcGIS Server (?:Administrator Directory|Manager)"
+   ],
+   "product": "arcgis"
+  },
+  {
+   "id": "mapserver",
+   "paths": [
+    "/cgi-bin/mapserv"
+   ],
+   "title": "MapServer is reachable",
+   "severity": "info",
+   "class": "technology.detected",
+   "body": [
+    "MapServer|No query information to decode"
+   ],
+   "product": "mapserver",
+   "version": "MapServer version ([\\d.]+)"
+  },
+  {
+   "id": "geonetwork",
+   "paths": [
+    "/geonetwork/srv/api/site",
+    "/geonetwork/"
+   ],
+   "title": "GeoNetwork is reachable",
+   "severity": "info",
+   "class": "technology.detected",
+   "body": [
+    "\"system/platform/version\"|GeoNetwork"
+   ],
+   "product": "geonetwork",
+   "version": "\"system/platform/version\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "exchange-owa",
+   "paths": [
+    "/owa/auth/logon.aspx",
+    "/owa/"
+   ],
+   "title": "Outlook on the web is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "/owa/auth/[\\d.]+/|<title>Outlook"
+   ],
+   "status": [
+    200
+   ],
+   "product": "exchange",
+   "version": "/owa/auth/([\\d.]+)/"
+  },
+  {
+   "id": "exchange-ecp",
+   "paths": [
+    "/ecp/"
+   ],
+   "title": "Exchange administration is reachable from outside",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "Exchange Admin Center"
+   ],
+   "product": "exchange"
+  },
+  {
+   "id": "adfs-idp",
+   "paths": [
+    "/adfs/ls/idpinitiatedsignon.aspx"
+   ],
+   "title": "ADFS sign-on test page is public",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "idp_GoButton|idpinitiatedsignon"
+   ],
+   "product": "adfs"
+  },
+  {
+   "id": "rdweb",
+   "paths": [
+    "/RDWeb/Pages/en-US/login.aspx"
+   ],
+   "title": "Remote desktop web login is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "RD Web Access|Remote Desktop Web"
+   ],
+   "product": "rdweb"
+  },
+  {
+   "id": "citrix-gateway",
+   "paths": [
+    "/vpn/index.html",
+    "/logon/LogonPoint/index.html"
+   ],
+   "title": "Citrix Gateway login is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>(?:Citrix Gateway|NetScaler)|NetScaler AAA|_ctxstxt_"
+   ],
+   "product": "citrix-adc"
+  },
+  {
+   "id": "fortinet-vpn",
+   "paths": [
+    "/remote/login",
+    "/remote/login?lang=en"
+   ],
+   "title": "Fortinet SSL VPN login is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "/remote/logincheck|fgt_lang"
+   ],
+   "product": "fortios"
+  },
+  {
+   "id": "fortinet-admin",
+   "paths": [
+    "/login",
+    "/ng/"
+   ],
+   "title": "Fortinet administration is reachable",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "ftnt-fortinet-grid|<title>FortiGate"
+   ],
+   "product": "fortios"
+  },
+  {
+   "id": "ivanti-connect",
+   "paths": [
+    "/dana-na/auth/url_default/welcome.cgi",
+    "/dana-na/nc/nc_gina_ver.txt"
+   ],
+   "title": "Ivanti / Pulse Connect Secure is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "dana-na|(?:Pulse|Ivanti) Connect Secure"
+   ],
+   "product": "ivanti-connect",
+   "version": "ProductVersion\\W+([\\d.]+)"
+  },
+  {
+   "id": "globalprotect",
+   "paths": [
+    "/global-protect/login.esp",
+    "/global-protect/portal/css/login.css"
+   ],
+   "title": "Palo Alto GlobalProtect is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "GlobalProtect Portal|global-protect"
+   ],
+   "product": "pan-os"
+  },
+  {
+   "id": "f5-bigip",
+   "paths": [
+    "/tmui/login.jsp"
+   ],
+   "title": "F5 BIG-IP administration is reachable",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "BIG-IP|/tmui/"
+   ],
+   "product": "big-ip"
+  },
+  {
+   "id": "cisco-asa",
+   "paths": [
+    "/+CSCOE+/logon.html"
+   ],
+   "title": "Cisco ASA VPN login is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "SSL VPN Service|webvpnlogin|/\\+CSCOE\\+/"
+   ],
+   "product": "cisco-asa"
+  },
+  {
+   "id": "vmware-vcenter",
+   "paths": [
+    "/ui/login",
+    "/websso/SAML2/SSO/vsphere.local",
+    "/sdk/vimServiceVersions.xml"
+   ],
+   "title": "VMware vCenter or ESXi is reachable",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "VMware vSphere|urn:vim25|vSphere Client"
+   ],
+   "product": "vcenter"
+  },
+  {
+   "id": "moveit",
+   "paths": [
+    "/human.aspx",
+    "/moveitisapi/moveitisapi.dll?action=m2"
+   ],
+   "title": "MOVEit Transfer is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "MOVEit (?:Transfer|DMZ)|MOVEitISAPI"
+   ],
+   "product": "moveit"
+  },
+  {
+   "id": "goanywhere",
+   "paths": [
+    "/goanywhere/auth/Login.xhtml"
+   ],
+   "title": "GoAnywhere administration is reachable",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "GoAnywhere"
+   ],
+   "product": "goanywhere"
+  },
+  {
+   "id": "zimbra",
+   "paths": [
+    "/zimbraAdmin/",
+    "/js/zimbraMail/share/model/ZmSettings.js"
+   ],
+   "title": "Zimbra is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "Zimbra Administration|ZmSetting"
+   ],
+   "product": "zimbra",
+   "version": "CLIENT_VERSION\\\",\\s*\\{[^}]*defaultValue:\\\"([\\d.]+)"
+  },
+  {
+   "id": "roundcube",
+   "paths": [
+    "/roundcube/",
+    "/webmail/",
+    "/mail/"
+   ],
+   "title": "Roundcube webmail is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>Roundcube Webmail|rcmloginuser"
+   ],
+   "product": "roundcube",
+   "version": "\"rcversion\"\\s*:\\s*(\\d+)"
+  },
+  {
+   "id": "sap",
+   "paths": [
+    "/sap/public/info",
+    "/irj/portal",
+    "/webdynpro/dispatcher/"
+   ],
+   "title": "SAP system details are public",
+   "severity": "medium",
+   "class": "exposure.info",
+   "body": [
+    "<RFCSYSID>|SAP NetWeaver Portal|RFCDEST"
+   ],
+   "product": "sap"
+  },
+  {
+   "id": "oracle-ebs",
+   "paths": [
+    "/OA_HTML/AppsLocalLogin.jsp",
+    "/OA_HTML/AppsLogin"
+   ],
+   "title": "Oracle E-Business Suite is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "E-Business Suite|OA_HTML"
+   ],
+   "product": "oracle-ebs"
+  },
+  {
+   "id": "oracle-apex",
+   "paths": [
+    "/ords/",
+    "/apex/apex_admin",
+    "/ords/apex_admin"
+   ],
+   "title": "Oracle APEX administration is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "Application Express|Oracle APEX"
+   ],
+   "product": "oracle-apex"
+  },
+  {
+   "id": "peoplesoft",
+   "paths": [
+    "/psp/ps/?cmd=login",
+    "/psc/ps/"
+   ],
+   "title": "PeopleSoft is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "PeopleSoft|PSLOGIN"
+   ],
+   "product": "peoplesoft"
+  },
+  {
+   "id": "manageengine",
+   "paths": [
+    "/ServiceDesk/",
+    "/servlet/GetProductVersion",
+    "/authorization.do"
+   ],
+   "title": "ManageEngine product is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "ManageEngine|ServiceDesk Plus|ADSelfService"
+   ],
+   "product": "manageengine"
+  },
+  {
+   "id": "solarwinds",
+   "paths": [
+    "/Orion/Login.aspx"
+   ],
+   "title": "SolarWinds Orion is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "SolarWinds"
+   ],
+   "product": "solarwinds",
+   "version": "(?:Orion Platform|Orion Core)[^\\d]*([\\d.]+)"
+  },
+  {
+   "id": "screenconnect",
+   "paths": [
+    "/SetupWizard.aspx"
+   ],
+   "title": "ScreenConnect setup page answers (CVE-2024-1709 surface)",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "ScreenConnect|ConnectWise Control"
+   ],
+   "product": "screenconnect"
+  },
+  {
+   "id": "nextcloud",
+   "paths": [
+    "/status.php",
+    "/nextcloud/status.php",
+    "/owncloud/status.php"
+   ],
+   "title": "Nextcloud or ownCloud is used",
+   "severity": "info",
+   "class": "technology.detected",
+   "body": [
+    "\"productname\"\\s*:\\s*\"[^\"]*\""
+   ],
+   "product": "nextcloud",
+   "version": "\"versionstring\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "idrac",
+   "paths": [
+    "/restgui/start.html",
+    "/login.html"
+   ],
+   "title": "Dell iDRAC server management is reachable",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "iDRAC|Integrated Dell Remote Access"
+   ],
+   "product": "idrac"
+  },
+  {
+   "id": "hp-ilo",
+   "paths": [
+    "/xmldata?item=all",
+    "/redfish/v1/"
+   ],
+   "title": "Server hardware management is reachable",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "Integrated Lights-Out|\\\"RedfishVersion\\\""
+   ],
+   "product": "ilo"
+  },
+  {
+   "id": "scada-webui",
+   "paths": [
+    "/Portal/Portal.mwsl",
+    "/webvisu.htm"
+   ],
+   "title": "Industrial controller web page is reachable",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "SIMATIC|S7-1[25]00|CODESYS WebVisualization"
+   ],
+   "product": "simatic"
+  }
+ ]
+}

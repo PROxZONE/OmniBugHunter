@@ -32,6 +32,9 @@ class AgentRun:
         return dict(self.__dict__)
 
 
+DEFAULT_PLAYBOOKS = ("business-logic", "authz", "injection", "auth", "api", "servers")
+
+
 class HunterAgent:
     def __init__(
         self,
@@ -54,7 +57,9 @@ class HunterAgent:
         self.max_cost_usd = max_cost_usd
         self.approval_fn = approval_fn
         self.objective = objective or "Find as many confirmed, reportable vulnerabilities as possible in the in-scope target."
-        self.playbooks = playbooks if playbooks is not None else ["business-logic", "authz", "injection", "auth"]
+        self.playbooks = playbooks if playbooks is not None else list(DEFAULT_PLAYBOOKS)
+        if ctx.guard.limits.government and playbooks is None:
+            self.playbooks.insert(0, "government")
         self.log = log
         self.tools = ToolRegistry(ctx, store, source_label=f"ai:{router.chain[0][1]}")
         self.trace_path: Path | None = None
@@ -195,6 +200,8 @@ def _compact_messages(messages: list[dict[str, Any]], max_messages: int = 30) ->
         tail = tail[1:]
     if not tail:
         tail = messages[-(max_messages - 3):]
+    # The provider's own copy of an answer is only valid with the full history before it.
+    tail = [{k: v for k, v in m.items() if k != "provider_content"} for m in tail]
     note = {"role": "user", "content": "(Earlier steps were trimmed to save context. Call list_findings for stored findings if needed.)"}
     return head + [note] + tail
 
