@@ -359,7 +359,7 @@ class VulnerableComponentsCheck(Check):
                 except re.error:
                     continue
                 if match and match.groups():
-                    return match.group(1).rstrip(".-")
+                    return re.sub(r"[.-](?:min|slim|prod|umd|bundle|js)\b.*$", "", match.group(1)).rstrip(".-")
         return ""
 
 

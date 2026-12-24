@@ -25,6 +25,7 @@
     { "id": "cors-dashboard", "check": "cors", "bug_class": "misconfig.cors", "url_path": "/dashboard", "min_severity": "high" },
     { "id": "missing-csp", "check": "headers", "bug_class": "misconfig.missing_header", "url_path": "/", "param": "content-security-policy", "min_severity": "medium", "exact_path": true },
     { "id": "cookie-flags", "check": "cookies", "bug_class": "misconfig.cookie_flags", "url_path": "/api/login", "min_severity": "medium" },
+    { "id": "cookie-flags-legacy", "check": "cookies", "bug_class": "misconfig.cookie_flags", "url_path": "/api/legacy-session", "min_severity": "low" },
     { "id": "exposed-env", "check": "exposed_files", "bug_class": "exposure.sensitive_file", "url_path": "/.env", "min_severity": "critical" },
     { "id": "graphql-introspection", "check": "graphql", "bug_class": "api.graphql_introspection", "url_path": "/api/graphql", "min_severity": "low" },
     { "id": "openapi-business", "check": "openapi", "bug_class": "api.openapi_business_endpoints", "url_path": "/openapi.json", "min_severity": "low" },

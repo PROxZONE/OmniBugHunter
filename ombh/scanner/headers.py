@@ -21,6 +21,8 @@ SECURITY_HEADERS = {
     "permissions-policy": ("low", "CWE-693", "Missing Permissions-Policy header"),
 }
 
+_PRODUCT_NAMES = ("apache", "nginx", "iis", "tomcat", "jetty", "litespeed", "caddy", "gunicorn", "uvicorn", "werkzeug", "express", "weblogic", "websphere", "jboss", "wildfly", "openresty", "lighttpd", "kestrel", "python", "php", "asp.net", "coldfusion", "tengine", "cherokee", "node")
+
 _ENV = r"(?m)^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=\s*\S"
 # path, title, severity, CWE, pattern that only the real file contains
 EXPOSED_PATHS = [
@@ -72,7 +74,7 @@ class SecurityHeadersCheck(Check):
             findings.append(self._finding(ctx, resp, "x-frame-options", "Clickjacking: no X-Frame-Options or frame-ancestors", "medium", "CWE-1021"))
         findings += self._weak_values(resp, csp, is_https)
         server = resp.header("server")
-        if server:
+        if re.search(r"\d", server) or any(name in server.lower() for name in _PRODUCT_NAMES):
             findings.append(
                 Finding(
                     title="Server banner discloses technology/version",

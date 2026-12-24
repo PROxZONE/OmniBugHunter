@@ -18,7 +18,7 @@ from ..models import Finding
 from .analysis import clean, not_found, similarity, token
 from .base import Check, DiscoveredEndpoint, ScanContext, register
 from .insertion import Point, build_request
-from .scan_utils import collect_targets
+from .scan_utils import collect_targets, full_url
 
 BOLA_READ = "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N"
 BOLA_WRITE = "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N"
@@ -160,6 +160,8 @@ class AutoBolaCheck(Check):
             return []
         markers, known = _markers(ctx), harvest(ctx)
         targets = [e for e in collect_targets(ctx) if e.method == "GET" and (e.path_params or e.params or re.search(r"/(?:\d+|[0-9a-f-]{36})(?:/|$)", urlsplit(e.url).path))]
+        listed = {full_url(ctx, i["url"]) for i in ctx.recipe.get("idor") or [] if i.get("url")}  # the idor check covers these
+        targets = [e for e in targets if e.url not in listed]
         jobs = {c.url + repr(sorted(c.form_fields.items())): c for e in targets for c in candidates(e, known)}
         findings: dict[str, Finding] = {}
 
@@ -348,7 +350,8 @@ class ForbiddenBypassCheck(Check):
         origin = ctx.client.origin(ctx.base_url)
         urls = [r.url for r in ctx.discovery.responses if r.status in (401, 403) and r.method == "GET"] + ctx.discovery.robots
         urls += [origin + p for p in self.PATHS]
-        return [f for f in ctx.map(lambda u: self._probe(ctx, u), list(dict.fromkeys(urls))[: 60 if ctx.deep else 20]) if f]
+        unique = {u.split("?", 1)[0].rstrip("/"): u for u in reversed(urls)}  # /admin and /admin/ are one page
+        return [f for f in ctx.map(lambda u: self._probe(ctx, u), list(reversed(unique.values()))[: 60 if ctx.deep else 20]) if f]
 
     def _probe(self, ctx: ScanContext, url: str) -> Finding | None:
         blocked = ctx.client.get(url)

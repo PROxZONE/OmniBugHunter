@@ -227,20 +227,20 @@ def _deser_markers(text: str) -> set[str]:
         found.add("Ruby YAML")
     if NODE_SERIAL_RE.search(text):
         found.add("Node.js node-serialize")
-    for token in MARSHAL_B64_RE.findall(text):
-        if _is_marshal_token(token):
+    for found_text in MARSHAL_B64_RE.findall(text):
+        if _is_marshal_token(found_text):
             found.add("Ruby Marshal")
             break
-    for token in PICKLE_B64_RE.findall(text):
-        if _is_pickle_token(token):
+    for found_text in PICKLE_B64_RE.findall(text):
+        if _is_pickle_token(found_text):
             found.add("Python pickle")
             break
-    for token in JAVA_SERIAL_RE.findall(text):
-        if _is_java_token(token):
+    for found_text in JAVA_SERIAL_RE.findall(text):
+        if _is_java_token(found_text):
             found.add("Java serialized")
             break
-    for token in DOTNET_SERIAL_RE.findall(text):
-        if _is_dotnet_token(token):
+    for found_text in DOTNET_SERIAL_RE.findall(text):
+        if _is_dotnet_token(found_text):
             found.add(".NET BinaryFormatter")
             break
     return found
@@ -308,7 +308,7 @@ class UnsafeDeserializationCheck(PointCheck):
     description = "Unsafe deserialization of request values: Python pickle and YAML (proved with a harmless pause), and parser errors of PHP, Java, Ruby and .NET"
 
     def wants(self, ctx: ScanContext, point: Point) -> bool:
-        return ctx.deep or bool(_OBJECT_NAMES.search(point.name)) or bool(_deser_markers(point.value)) or re.fullmatch(r"[A-Za-z0-9+/_-]{16,}={0,2}", point.value) is not None
+        return not ctx.quick or bool(_OBJECT_NAMES.search(point.name)) or bool(_deser_markers(point.value)) or re.fullmatch(r"[A-Za-z0-9+/_-]{16,}={0,2}", point.value) is not None
 
     def probe(self, ctx: ScanContext, point: Point) -> Finding | None:
         base = baseline(ctx, point)
@@ -331,7 +331,7 @@ class UnsafeDeserializationCheck(PointCheck):
                 word = token("de")
                 good, cut, junk = _pickle(f"V{word}\n.", form), _pickle(f"V{word}\n", form), _pickle(word, form)
                 answers = [send(ctx, point, v) for v in (good, cut, junk)]
-                views = [_view(r, v, word) for r, v in zip(answers, (good, cut, junk))]
+                views = [_view(r, v, f"V{word}", word) for r, v in zip(answers, (good, cut, junk))]
                 if 0 in [r.status for r in answers] or views[0] == views[1] or views[1] != views[2]:
                     break
                 rounds.append(answers)

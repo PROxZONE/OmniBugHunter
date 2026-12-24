@@ -242,6 +242,7 @@ XSS_PAYLOADS = (
     "--></title></textarea></style><svg onload=alert({t})>",
     "\\'-alert({t})//",
     "1;alert({t})",
+    "<svg onload=alert({t})>.....",  # some programs cut the last characters off
 )
 XSS_BYPASS = (
     "<sVg/oNloAd=alert({t})>",
@@ -268,11 +269,10 @@ class XssCheck(PointCheck):
             return None
         if renders_html(resp) and executable_context(resp.body, mark):
             return self._finding(ctx, point, first, resp, executable_context(resp.body, mark))
+        simple = token("xs")  # quotes often break the statement that saves a value, so one goes without
+        ctx.extra["stored_probes"][simple] = point
+        send(ctx, point, f"{simple}<svg onload=alert({simple})>")
         if mark not in resp.body.lower():
-            if ctx.guard.allows("state_change") or not ctx.guard.limits.government:
-                simple = token("xs")  # quotes often break the statement that saves a value, so one goes without
-                ctx.extra["stored_probes"][simple] = point
-                send(ctx, point, f"{simple}<svg onload=alert({simple})>")
             plain = token("xs")
             resp = send(ctx, point, plain)  # the first value may have been refused as a whole
             if plain not in resp.body.lower():

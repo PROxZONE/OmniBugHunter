@@ -384,7 +384,7 @@ class ModelRouter:
     def _call_anthropic(self, spec, model, messages, tools, response_format, max_tokens, temperature):
         key = self._key(spec)
         if not key:
-            raise _FatalProviderError(f"anthropic: missing ANTHROPIC_API_KEY")
+            raise _FatalProviderError("anthropic: missing ANTHROPIC_API_KEY")
         system_parts = [m["content"] for m in messages if m.get("role") == "system"]
         converted = _to_anthropic_messages(messages)
         body: dict[str, Any] = {

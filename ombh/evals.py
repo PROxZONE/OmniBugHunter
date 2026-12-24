@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from .ai.triage import triage_findings, validate_triage
+from .ai.triage import triage_findings
 from .ai.providers import ModelRouter
 from .lab.app import make_jwt, make_server
 from .models import SEVERITY_ORDER, Finding
@@ -51,7 +51,7 @@ def build_lab_policy(base_url: str) -> ScopePolicy:
         authorization_note="local deliberately vulnerable lab fixture (owned test target)",
         allow_local=True,
         max_rps=100,
-        max_requests=4000,
+        max_requests=20000,
         timeout=8,
         identities={
             "alice": {"headers": {"X-Session": "token-alice"}},

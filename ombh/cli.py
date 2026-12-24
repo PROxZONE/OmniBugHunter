@@ -12,9 +12,11 @@ from . import payloads as payload_lib
 from .init_cmd import InitRefused, init_engagement
 from .skills_export import check_skills, export_skills
 from . import resources as resources_lib
+from .cli_more import add_commands
 from .ai.providers import LLMError, ModelRouter, list_providers
 from .ai.triage import triage_findings
 from .evals import format_eval_summary, run_eval
+from .history import History
 from .lab.app import run_lab
 from .reporting.report import render_hackerone, write_report
 from .scanner.base import all_check_names
@@ -54,6 +56,15 @@ def _emit_outputs(args, result, policy: ScopePolicy) -> None:
     if getattr(args, "sarif", ""):
         write_report(result.findings, args.sarif, fmt="sarif")
         print(f"sarif written: {args.sarif}")
+    if getattr(args, "html", ""):
+        write_report(result.findings, args.html, fmt="html", engagement=policy.engagement, stats=result.stats.to_dict(), scope_note=policy.authorization_note, target=policy.targets[0])
+        print(f"html report written: {args.html}")
+    if not getattr(args, "no_history", True):
+        try:
+            number = History().add(result.stats.to_dict(), result.findings)
+            print(f"saved as scan {number} (see 'ombh history' and 'ombh diff')")
+        except OSError as exc:
+            print(f"warning: scan history not saved: {exc}", file=sys.stderr)
 
 
 def _print_findings(findings) -> None:
@@ -62,6 +73,24 @@ def _print_findings(findings) -> None:
         return
     for f in findings:
         print(f"[{f.severity.upper():8}] {f.bug_class:40} {f.method} {f.url} param={f.parameter or '-'} ({f.confidence})")
+
+
+def _print_coverage(stats) -> None:
+    """Say what was tested and what was not, so a short list is never mistaken for a clean bill of health."""
+    counts = f"{len(stats.checks_run)} checks, {stats.pages_crawled} pages, {stats.endpoints_found} endpoints, depth {stats.depth}"
+    print(f"\ntested: {counts}{'' if stats.active else ', safe mode only (add --active for injection and access tests)'}")
+    if stats.technologies:
+        print("technologies: " + ", ".join(f"{k} {v}".strip() for k, v in sorted(stats.technologies.items())))
+    for note in stats.limits.get("notes") or []:
+        print(f"limit: {note}")
+    if stats.checks_skipped:
+        print(f"not run: {', '.join(f'{k} ({v})' for k, v in sorted(stats.checks_skipped.items()))}")
+    if not stats.finished:
+        print("the scan stopped early, so some checks did not finish")
+
+
+def _names(text: str) -> list[str] | None:
+    return [c.strip() for c in text.split(",") if c.strip()] or None
 
 
 def cmd_providers(_args) -> int:
@@ -76,19 +105,25 @@ def cmd_providers(_args) -> int:
 def cmd_scan(args) -> int:
     policy = _load_scope(args.scope)
     recipe = load_recipe(args.recipe)
-    checks = [c.strip() for c in args.checks.split(",") if c.strip()] or None
-    if checks:
-        unknown = [c for c in checks if c not in all_check_names()]
-        if unknown:
-            print(f"unknown checks: {unknown}. Available: {all_check_names()}", file=sys.stderr)
-            return 2
+    checks, skip = _names(args.checks), _names(args.skip)
+    unknown = [c for c in [*(checks or []), *(skip or [])] if c not in all_check_names()]
+    if unknown:
+        print(f"unknown checks: {unknown}. Available: {all_check_names()}", file=sys.stderr)
+        return 2
+    if args.intrusive and not args.active:
+        print("--intrusive also needs --active", file=sys.stderr)
+        return 2
     try:
-        result = run_scan(policy, recipe=recipe, active=args.active, check_names=checks, out_path=args.out, trace_dir=args.trace_dir, log=_log(args.quiet))
+        result = run_scan(
+            policy, recipe=recipe, active=args.active, check_names=checks, out_path=args.out, trace_dir=args.trace_dir, log=_log(args.quiet),
+            depth=args.depth, intrusive=args.intrusive, skip_checks=skip,
+        )
     except ScopeViolation as exc:
         print(f"scope error: {exc}", file=sys.stderr)
         return 2
     _emit_outputs(args, result, policy)
     _print_findings(result.findings)
+    _print_coverage(result.stats)
     for e in result.stats.errors:
         print(f"warning: {e}", file=sys.stderr)
     return 0
@@ -104,7 +139,10 @@ def cmd_hunt(args) -> int:
         print(str(exc), file=sys.stderr)
         return 2
     try:
-        result = run_scan(policy, recipe=recipe, active=args.active, out_path=args.out, trace_dir=args.trace_dir, log=_log(args.quiet))
+        result = run_scan(
+            policy, recipe=recipe, active=args.active, out_path=args.out, trace_dir=args.trace_dir, log=_log(args.quiet),
+            depth=args.depth, intrusive=args.intrusive and args.active, skip_checks=_names(args.skip),
+        )
     except ScopeViolation as exc:
         print(f"scope error: {exc}", file=sys.stderr)
         return 2
@@ -522,7 +560,15 @@ def cmd_report(args) -> int:
         Path(args.out).write_text(content)
         print(f"written: {args.out}")
         return 0
-    write_report(findings, args.out, fmt=args.format, engagement=engagement)
+    extra = {}
+    if args.scope:
+        policy = _load_scope(args.scope)
+        engagement = args.engagement or policy.engagement
+        if args.format == "vdp":
+            extra = {"program": policy.program, "contact": policy.contact}
+        elif args.format in ("md", "html"):
+            extra = {"scope_note": policy.authorization_note, "target": policy.targets[0] if policy.targets else ""}
+    write_report(findings, args.out, fmt=args.format, engagement=engagement, **extra)
     print(f"written: {args.out} ({len(findings)} findings, format={args.format})")
     return 0
 
@@ -652,6 +698,11 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--report", default="", help="write Markdown report to this path")
         sp.add_argument("--sarif", default="", help="write SARIF 2.1.0 output to this path")
         sp.add_argument("--trace-dir", default="", help="directory for JSONL traces (requests checks, prompts, tool calls)")
+        sp.add_argument("--html", default="", help="write a one-file HTML report to this path")
+        sp.add_argument("--depth", choices=["quick", "normal", "deep"], default="normal", help="quick: few requests; deep: also tests headers and parameter names, with more payloads")
+        sp.add_argument("--intrusive", action="store_true", help="with --active: also run checks that write, upload or load the server; only for test systems or an agreed window")
+        sp.add_argument("--skip", default="", help="comma separated checks to leave out")
+        sp.add_argument("--no-history", action="store_true", help="do not save this scan in ~/.ombh/history.sqlite3")
         sp.add_argument("--quiet", action="store_true")
 
     p = sub.add_parser("scan", help="run deterministic checks against the in-scope target")
@@ -697,11 +748,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--skills-dir", default="", help="skills corpus directory for skill tools (default: bundled playbooks)")
     p.set_defaults(func=cmd_mcp)
 
-    p = sub.add_parser("report", help="render findings as md, json, sarif or h1 (HackerOne submission)")
+    p = sub.add_parser("report", help="render findings as md, html, json, sarif, h1 (HackerOne submission) or vdp (government disclosure report)")
     p.add_argument("--findings", required=True)
-    p.add_argument("--format", choices=["md", "json", "sarif", "h1"], default="md")
+    p.add_argument("--format", choices=["md", "html", "json", "sarif", "h1", "vdp"], default="md")
     p.add_argument("--out", required=True)
     p.add_argument("--engagement", default="")
+    p.add_argument("--scope", default="", help="scope file, for the permission note and (vdp) the program details")
     p.set_defaults(func=cmd_report)
 
     p = sub.add_parser("eval", help="run the golden eval set against the local OmniLab fixture")
@@ -732,6 +784,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8765)
     p.set_defaults(func=cmd_lab)
+
+    add_commands(sub)
 
     p = sub.add_parser("scope-check", help="check whether a URL is inside the scope file")
     p.add_argument("--scope", required=True)

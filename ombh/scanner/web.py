@@ -25,7 +25,7 @@ TRAVERSAL_PARAM_HINTS = (
 PASSWD_RE = re.compile(r"\b(?:root|daemon):[x*!]?:\d+:\d+:")
 FILE_MARKERS: tuple[tuple[str, re.Pattern[str]], ...] = (
     # /proc/version can only be read, so it is safe even when the program opens the path for writing.
-    ("/proc/version", re.compile(r"Linux version \d+\.\d+[^\n]{0,80}\(")),
+    ("/proc/version", re.compile(r"Linux version \d+\.\d+[^\n]{0,80}(?:\(|&#)")),
     ("/etc/passwd", PASSWD_RE),
     ("/windows/win.ini", re.compile(r"for 16-bit app support", re.I)),
 )
@@ -131,15 +131,16 @@ class PathTraversalCheck(PointCheck):
         hinted = self._hinted(ctx, point)
         for payload in self._payloads(ctx, point, hinted):
             resp = send(ctx, point, payload)
+            text = html.unescape(resp.body)
             for target, marker in FILE_MARKERS:
-                if marker.search(resp.body) and not marker.search(base.body):
+                if marker.search(text) and not marker.search(html.unescape(base.body)):
                     return self._finding(
                         point, "critical", "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
                         f"Payload {describe(payload)} returned the contents of {target}.",
                         "Disclosure of arbitrary server files, source code and secrets.",
                         [base.evidence("original value"), resp.evidence(f"payload: {payload}")], "content",
                     )
-        return self._exists(ctx, point) if hinted else None
+        return None if ctx.quick else self._exists(ctx, point)
 
     @staticmethod
     def _payloads(ctx: ScanContext, point: Point, hinted: bool) -> list[str]:
@@ -158,29 +159,34 @@ class PathTraversalCheck(PointCheck):
         return out
 
     def _exists(self, ctx: ScanContext, point: Point) -> Finding | None:
-        """Folders are used as targets because opening one for writing fails without damage."""
+        """All names are below /proc, where nobody can create or change these entries, so nothing happens if the program opens them for writing."""
+        return self._differs(ctx, point, "folder", ("proc/sys", "proc/net", "proc/bus")) or self._differs(ctx, point, "file", ("proc/version", "proc/uptime", "proc/loadavg"))
+
+    def _differs(self, ctx: ScanContext, point: Point, kind: str, names: tuple[str, ...]) -> Finding | None:
         up = "../" * 12
         there, gone, shown = [], [], []
-        for folder in ("etc", "usr/bin", "var"):
-            missing = "/".join(token("p") for _ in folder.split("/"))
-            yes, no = send(ctx, point, f"{up}{folder}"), send(ctx, point, f"{up}{missing}")
+        for name in names:
+            missing = f"proc/{token('p')}"  # same beginning, so a program that only repeats part of the text gives equal answers
+            yes, no = send(ctx, point, f"{up}{name}"), send(ctx, point, f"{up}{missing}")
             if 0 in (yes.status, no.status) or yes.status in (403, 406, 429):
                 return None
-            there.append(_view(yes, f"{up}{folder}", folder))
-            gone.append(_view(no, f"{up}{missing}", missing))
-            shown.append((f"existing folder /{folder}", yes))
-            shown.append((f"made-up folder /{missing}", no))
+            there.append(_view(yes, f"{up}{name}", name, name[5:]))
+            gone.append(_view(no, f"{up}{missing}", missing, missing[5:]))
+            shown.append((f"existing {kind} /{name}", yes))
+            shown.append((f"made-up {kind} /{missing}", no))
             if there[-1] == gone[-1]:
                 return None
         if min(similarity(there[0], v) for v in there) < 0.95 or min(similarity(gone[0], v) for v in gone) < 0.95:
             return None
-        word = token("p")
-        if _view(send(ctx, point, "etc"), "etc") != _view(send(ctx, point, word), word):
-            return None  # the word itself makes the difference, not the path
+        # The same names below a folder that does not exist: if they still differ, the words matter and not the paths.
+        nowhere, word = f"{up}proc/{token('p')}/", token("p")
+        real, fake = f"{nowhere}{names[0]}", f"{nowhere}proc/{word}"
+        if _view(send(ctx, point, real), real, names[0], names[0][5:]) != _view(send(ctx, point, fake), fake, word):
+            return None
         return self._finding(
             point, "high", "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
-            "Paths that climb out of the application folder are opened: the answer for folders that exist on the server "
-            "differs from the answer for made-up folders, three times in a row.",
+            f"Paths that climb out of the application folder are opened: the answer for {kind}s that exist on the server "
+            f"differs from the answer for made-up {kind}s, three times in a row.",
             "An attacker can find out which files exist and, depending on what the program does with the path, read or overwrite them.",
             [r.evidence(note) for note, r in shown[:4]], "existence",
         )

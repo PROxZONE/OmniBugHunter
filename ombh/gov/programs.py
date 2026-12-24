@@ -22,6 +22,8 @@ class Program:
     scope: str
     report_to: str
     summary: str
+    # What the policy says about scanners: forbidden, restricted (only gentle use) or not_stated.
+    automated_tools: str = "not_stated"
     rules: tuple[str, ...] = field(default_factory=tuple)
     reward: str = ""
     scope_domains: tuple[str, ...] = field(default_factory=tuple)
@@ -33,8 +35,17 @@ class Program:
 
 
 @lru_cache(maxsize=1)
+def _catalog() -> dict:
+    return json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+
+
+def how_checked() -> str:
+    return _catalog().get("how_checked", "")
+
+
+@lru_cache(maxsize=1)
 def load_programs() -> tuple[Program, ...]:
-    data = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+    data = _catalog()
     known = set(Program.__dataclass_fields__)
     out = []
     for item in data["programs"]:

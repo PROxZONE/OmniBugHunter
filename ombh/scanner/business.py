@@ -273,7 +273,6 @@ class BusinessFlowRunner:
             if last is None or not result.accepted:
                 continue
             tampered_total = result.total
-            echo = any(self._responds_echo(r, field) for r in result.responses)
             accepted_price = _echoed_value(result.responses, field)
             if base_total is not None and base_total > 0:
                 cheaper = tampered_total is not None and tampered_total < base_total * 0.9

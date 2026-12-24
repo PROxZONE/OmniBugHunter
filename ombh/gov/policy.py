@@ -148,6 +148,14 @@ def effective_limits(policy: "ScopePolicy") -> Limits:
             "Report what you noticed during normal use, or get written permission first."
         )
     kind = str(program["type"]).lower()
+    if kind not in PRIVATE_AGREEMENTS:
+        if entry and entry.automated_tools == "forbidden":
+            raise ScopeViolation(f"the policy of {entry.name} forbids automated scanning ({entry.policy_url}). Test by hand within its rules, or get written permission first.")
+        if program.get("automated_tools_allowed") is not True:
+            raise ScopeViolation(
+                "several government policies forbid scanners. Read the policy, and if it allows automated tools set "
+                "program.automated_tools_allowed to true in the scope file."
+            )
     notes = []
     max_rps, max_requests = policy.max_rps, policy.max_requests
     if kind not in PRIVATE_AGREEMENTS:

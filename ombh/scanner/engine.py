@@ -18,7 +18,7 @@ from . import (  # noqa: F401  (importing a module registers its checks)
     access, advanced, api, auth, authz, business, client_side, domain, edge, exposure, frameworks, graphql, headers, infra, injection, jwt, languages,
     redirect, signatures, web,
 )
-from .base import DEPTHS, ScanContext, all_check_names, get_checks
+from .base import DEPTHS, ScanContext, all_check_names, check_catalog, get_checks
 from .discovery import discover
 from .oob import close_listener
 
@@ -132,6 +132,11 @@ def run_scan(
         else:
             stats.checks_skipped[check.name] = "needs permission for: " + ", ".join(n for n in check.needs if not guard.allows(n))
 
+    if check_names is None:
+        for row in check_catalog():
+            if (row["risk"] == "intrusive" and not (active and intrusive)) or (row["risk"] == "active" and not active):
+                stats.checks_skipped.setdefault(row["name"], "needs --active" if row["risk"] == "active" else "needs --active --intrusive")
+
     contexts: list[ScanContext] = []
     try:
         for index, base_url in enumerate(targets):
@@ -147,6 +152,7 @@ def run_scan(
             finally:
                 client.observers.remove(remember)
                 close_listener(ctx)
+        drop_twins(store)
     except BudgetExceeded as exc:
         stats.finished = False
         stats.errors.append(str(exc))
@@ -189,6 +195,12 @@ def mark_exploited(findings: list[Finding]) -> None:
             finding.description += " CISA lists it as used in real attacks: " + ", ".join(f"{k['cve']} (since {k['added']}{', also by ransomware groups' if k['ransomware'] else ''})" for k in known) + "."
 
 
+def drop_twins(store: FindingsStore) -> None:
+    """A signature that repeats what a dedicated check already reported for the same address adds nothing."""
+    dedicated = {(f.method, f.url) for f in store.all() if f.check not in ("signatures", "templates") and f.bug_class.startswith("exposure.")}
+    store.remove(f.id for f in store.all() if f.check in ("signatures", "templates") and f.bug_class.startswith("exposure.") and (f.method, f.url) in dedicated)
+
+
 def _scan_target(ctx: ScanContext, checks: list[Any], stats: ScanStats, store: FindingsStore, trace: Callable[[dict[str, Any]], None]) -> None:
     ctx.log(f"discovering {ctx.base_url} ...")
     ctx.discovery = discover(ctx)
@@ -211,6 +223,8 @@ def _scan_target(ctx: ScanContext, checks: list[Any], stats: ScanStats, store: F
             ctx.log(f"[{check.name}] error: {exc!r}")
             continue
         mark_exploited(found)
+        for finding in found:
+            finding.check = finding.check or check.name
         added = store.extend(found)
         spent = (time.monotonic() - t0) * 1000
         entry = stats.per_check.setdefault(check.name, {"findings": 0, "new": 0, "elapsed_ms": 0.0})

@@ -146,6 +146,7 @@ class Finding:
     ai_review: dict[str, Any] | None = None
     id: str = ""
     created_at: str = ""
+    check: str = ""  # name of the check that found it
 
     def __post_init__(self) -> None:
         if not self.created_at:

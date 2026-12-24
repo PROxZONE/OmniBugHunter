@@ -18,7 +18,7 @@ import threading
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import ParseResult, parse_qs, urlparse
 
 PRODUCTS = {
     1: {"id": 1, "name": "Mechanical Keyboard", "price": 49.99, "stock": 10},
@@ -415,7 +415,7 @@ class LabHandler(BaseHTTPRequestHandler):
     def _get_safe_fetch(self, qs: dict) -> None:
         # Safe control: strict destination allowlist; nothing is fetched server-side
         url = (qs.get("url") or [""])[0]
-        parsed = urlparse(url)
+        parsed = _split(url)
         if parsed.scheme not in ("http", "https") or (parsed.hostname or "").lower() not in SAFE_FETCH_HOSTS:
             return self._json(400, {"error": "destination not allowed"})
         self._json(200, {"ok": True, "preview": f"allowed destination {parsed.hostname}"})
@@ -552,7 +552,7 @@ class LabHandler(BaseHTTPRequestHandler):
             return self._json(400, {"error": "url required"})
         # VULNERABLE: fetches the URL it is given (SSRF). The fixture only ever talks to this machine,
         # so scanning the lab can never send traffic to somebody else's server.
-        if (urlparse(url).hostname or "") not in ("127.0.0.1", "localhost"):
+        if (_split(url).hostname or "") not in ("127.0.0.1", "localhost"):
             return self._json(200, {"ok": False, "error": "lab network is offline"})
         try:
             with _LOCAL_OPENER.open(url, timeout=2) as r:
@@ -619,6 +619,14 @@ SECURE_VIEWSTATE_PAGE = (
 )
 
 _PHP_NUMERIC_RE = re.compile(r"^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*$")
+
+
+def _split(url: str) -> ParseResult:
+    """urlparse, but an address that cannot be read counts as empty."""
+    try:
+        return urlparse(url)
+    except ValueError:
+        return urlparse("")
 
 
 def _php_truthy(value) -> bool:

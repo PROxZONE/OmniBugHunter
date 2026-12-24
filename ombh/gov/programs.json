@@ -1,1 +1,825 @@
-{"version": 1, "programs": []}
+{
+ "version": 2,
+ "checked": "2026-12-24",
+ "how_checked": "Compiled from search-engine excerpts of each official page. The pages themselves were not opened, and policies change. Read the policy at policy_url before testing.",
+ "programs": [
+  {
+   "id": "us-dod",
+   "name": "U.S. Department of Defense",
+   "country": "United States",
+   "policy_url": "https://hackerone.com/deptofdefense",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Publicly accessible information systems owned, operated or controlled by the department",
+   "report_to": "HackerOne program page",
+   "summary": "The department says it will deal in good faith with researchers who discover, test and submit vulnerabilities under the policy.",
+   "rules": [
+    "Remote testing only, limited to detecting vulnerabilities",
+    "No denial-of-service or resource-exhaustion tests",
+    "No social engineering or physical testing",
+    "No data exfiltration; erase non-public data seen by accident and say so in the report",
+    "No public disclosure without written authorization"
+   ],
+   "reward": "none",
+   "scope_domains": [
+    "*.mil"
+   ],
+   "verified": "2026-12-24",
+   "source": "https://hackerone.com/deptofdefense"
+  },
+  {
+   "id": "us-treasury",
+   "name": "U.S. Department of the Treasury",
+   "country": "United States",
+   "policy_url": "https://home.treasury.gov/vulnerability-disclosure-policy",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Only the services listed on the policy page; anything not listed is excluded",
+   "report_to": "Contact named on the policy page",
+   "summary": "Good-faith research that follows the policy is considered authorized.",
+   "rules": [
+    "No denial-of-service or resource-exhaustion tests",
+    "No brute force against login pages",
+    "No social engineering or physical testing",
+    "Use an exploit only as far as needed to confirm the flaw; no data theft, persistence or pivoting",
+    "Services not expressly listed are not authorized for testing"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://home.treasury.gov/vulnerability-disclosure-policy"
+  },
+  {
+   "id": "us-irs",
+   "name": "Internal Revenue Service",
+   "country": "United States",
+   "policy_url": "https://www.irs.gov/about-irs/vulnerability-disclosure-policy",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Only the services listed on the policy page",
+   "report_to": "Contact named on the policy page",
+   "summary": "Publishes the Treasury policy for IRS systems.",
+   "rules": [
+    "No denial-of-service or resource-exhaustion tests",
+    "No brute force against login pages",
+    "No social engineering or physical testing",
+    "Use an exploit only as far as needed to confirm the flaw; no data theft, persistence or pivoting"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.irs.gov/about-irs/vulnerability-disclosure-policy"
+  },
+  {
+   "id": "us-hhs",
+   "name": "U.S. Department of Health and Human Services",
+   "country": "United States",
+   "policy_url": "https://www.hhs.gov/vulnerability-disclosure-policy/index.html",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Domains in the policy tables and their subdomains, including cdc.gov and nih.gov",
+   "report_to": "https://hhs.responsibledisclosure.com",
+   "summary": "Good-faith research that follows the policy is considered authorized.",
+   "rules": [
+    "No denial-of-service or resource-exhaustion tests",
+    "Use an exploit only as far as needed to confirm the flaw; no data theft, persistence or pivoting",
+    "Vendor and third-party systems are out of scope",
+    "Keep findings private for 90 days after the report is acknowledged"
+   ],
+   "reward": "none",
+   "scope_domains": [
+    "cdc.gov",
+    "*.cdc.gov",
+    "nih.gov",
+    "*.nih.gov"
+   ],
+   "verified": "2026-12-24",
+   "source": "https://www.hhs.gov/vulnerability-disclosure-policy/index.html"
+  },
+  {
+   "id": "us-cms",
+   "name": "Centers for Medicare & Medicaid Services",
+   "country": "United States",
+   "policy_url": "https://bugcrowd.com/engagements/cms-vdp",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Systems listed on the program page",
+   "report_to": "Bugcrowd program page",
+   "summary": "Vulnerability disclosure program hosted on Bugcrowd.",
+   "rules": [
+    "Ask ciso@cms.hhs.gov first when unsure whether a system is in scope"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://bugcrowd.com/engagements/cms-vdp"
+  },
+  {
+   "id": "us-justice",
+   "name": "U.S. Department of Justice",
+   "country": "United States",
+   "policy_url": "https://www.justice.gov/jmd/vulnerability-disclosure-policy",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Systems named in the policy",
+   "report_to": "Contact named on the policy page",
+   "summary": "Allows research that stays inside the policy; anything inconsistent with it or with the law is not authorized.",
+   "rules": [
+    "No denial-of-service or resource-exhaustion tests",
+    "Test only as far as needed to confirm a vulnerability",
+    "No data exfiltration, command-line access, persistence or pivoting"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.justice.gov/jmd/vulnerability-disclosure-policy"
+  },
+  {
+   "id": "us-state",
+   "name": "U.S. Department of State",
+   "country": "United States",
+   "policy_url": "https://www.state.gov/vulnerability-disclosure-policy/",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "All internet-accessible systems and services of the department",
+   "report_to": "HackerOne, or vdpsubmission@state.gov for scope questions",
+   "summary": "Good-faith research that follows the policy is considered authorized.",
+   "rules": [
+    "No denial-of-service or resource-exhaustion tests",
+    "No social engineering or physical testing",
+    "Use an exploit only as far as needed to confirm the flaw; no data theft, persistence or pivoting",
+    "Vendor and third-party systems are out of scope",
+    "No large number of low-quality reports"
+   ],
+   "reward": "none",
+   "scope_domains": [
+    "state.gov",
+    "*.state.gov"
+   ],
+   "verified": "2026-12-24",
+   "source": "https://www.state.gov/vulnerability-disclosure-policy/"
+  },
+  {
+   "id": "us-dhs",
+   "name": "U.S. Department of Homeland Security",
+   "country": "United States",
+   "policy_url": "https://bugcrowd.com/engagements/dhs-vdp",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Systems listed on the program page",
+   "report_to": "Bugcrowd program page",
+   "summary": "The department presumes good faith when researchers discover, test and report in line with its guidelines.",
+   "rules": [
+    "No denial-of-service or resource-exhaustion tests",
+    "No social engineering or physical testing",
+    "Use an exploit only as far as needed to confirm the flaw; no data theft, persistence or pivoting",
+    "No high volume of low-quality reports"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://bugcrowd.com/engagements/dhs-vdp"
+  },
+  {
+   "id": "us-usda",
+   "name": "U.S. Department of Agriculture",
+   "country": "United States",
+   "policy_url": "https://www.usda.gov/vulnerability-disclosure-policy",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Only the public websites listed on the policy page",
+   "report_to": "Contact named on the policy page",
+   "summary": "Covers a listed set of public websites.",
+   "rules": [
+    "Notify the department within 48 hours of discovery",
+    "Use an exploit only as far as needed to confirm the flaw; no data theft, persistence or pivoting",
+    "Vendor and third-party systems are out of scope",
+    "Services not expressly listed are not authorized for testing"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.usda.gov/vulnerability-disclosure-policy"
+  },
+  {
+   "id": "us-epa",
+   "name": "U.S. Environmental Protection Agency",
+   "country": "United States",
+   "policy_url": "https://www.epa.gov/privacy/vulnerability-disclosure-policy",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Services managed by the agency, as described in the policy",
+   "report_to": "Contact named on the policy page",
+   "summary": "Covers research on services the agency manages.",
+   "rules": [
+    "No denial-of-service or resource-exhaustion tests",
+    "No high volume of low-quality reports",
+    "Vendor and third-party systems are out of scope"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.epa.gov/privacy/vulnerability-disclosure-policy"
+  },
+  {
+   "id": "us-commerce",
+   "name": "U.S. Department of Commerce",
+   "country": "United States",
+   "policy_url": "https://www.commerce.gov/vulnerability-disclosure-policy",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Publicly available systems and services within the department's domains",
+   "report_to": "Contact named on the policy page",
+   "summary": "Covers the department's public systems.",
+   "rules": [
+    "No tests that exhaust bandwidth or are resource intensive",
+    "No high volume of low-quality reports"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.commerce.gov/vulnerability-disclosure-policy"
+  },
+  {
+   "id": "us-labor",
+   "name": "U.S. Department of Labor",
+   "country": "United States",
+   "policy_url": "https://www.dol.gov/vulnerability-disclosure-policy",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "The domains listed on the policy page, for example *.osha.gov",
+   "report_to": "Contact named on the policy page",
+   "summary": "Publishes its scope as a list of domains that changes over time.",
+   "rules": [
+    "Check the current domain list before every test",
+    "No denial-of-service or resource-exhaustion tests"
+   ],
+   "reward": "none",
+   "scope_domains": [
+    "*.osha.gov"
+   ],
+   "verified": "2026-12-24",
+   "source": "https://www.dol.gov/vulnerability-disclosure-policy"
+  },
+  {
+   "id": "us-va",
+   "name": "U.S. Department of Veterans Affairs",
+   "country": "United States",
+   "policy_url": "https://www.va.gov/vulnerability-disclosure-policy/",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Only the services listed on the policy page",
+   "report_to": "Contact named on the policy page",
+   "summary": "Good-faith research that conforms to the guidelines is considered authorized research.",
+   "rules": [
+    "No denial-of-service or resource-exhaustion tests",
+    "Services not expressly listed, such as connected services, are not authorized for testing"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.va.gov/vulnerability-disclosure-policy/"
+  },
+  {
+   "id": "us-sec",
+   "name": "U.S. Securities and Exchange Commission",
+   "country": "United States",
+   "policy_url": "https://www.sec.gov/about/privacy-information/vulnerability-disclosure-policy",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Internet-accessible systems and services of the commission",
+   "report_to": "Contact named on the policy page",
+   "summary": "Good-faith research that follows the policy is considered authorized.",
+   "rules": [
+    "No denial-of-service or resource-exhaustion tests",
+    "Rules of third-party cloud providers may also apply",
+    "Keep findings private for 90 days after the report is acknowledged"
+   ],
+   "reward": "none",
+   "scope_domains": [
+    "sec.gov",
+    "*.sec.gov"
+   ],
+   "verified": "2026-12-24",
+   "source": "https://www.sec.gov/about/privacy-information/vulnerability-disclosure-policy"
+  },
+  {
+   "id": "us-gsa",
+   "name": "U.S. General Services Administration",
+   "country": "United States",
+   "policy_url": "https://www.gsa.gov/vulnerability-disclosure-policy",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "Systems in the 'What you can test' section of the policy",
+   "report_to": "HackerOne (gsa_vdp)",
+   "summary": "The agency commits to not start or recommend legal action against researchers who follow the policy.",
+   "rules": [
+    "No brute force against login pages",
+    "Use an exploit only as far as needed to confirm the flaw; no data theft, persistence or pivoting",
+    "No denial-of-service or resource-exhaustion tests"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.gsa.gov/vulnerability-disclosure-policy"
+  },
+  {
+   "id": "us-gsa-bounty",
+   "name": "GSA bug bounty (login.gov and others)",
+   "country": "United States",
+   "policy_url": "https://hackerone.com/gsa_bbp",
+   "authorizes_testing": true,
+   "automated_tools": "not_stated",
+   "scope": "*.login.gov and the assets listed on the program page",
+   "report_to": "HackerOne program page",
+   "summary": "Paid bug bounty for selected services.",
+   "rules": [
+    "Test only assets listed on the program page",
+    "No denial-of-service or resource-exhaustion tests"
+   ],
+   "reward": "paid",
+   "scope_domains": [
+    "*.login.gov"
+   ],
+   "verified": "2026-12-24",
+   "source": "https://hackerone.com/gsa_bbp"
+  },
+  {
+   "id": "uk-gov-uk",
+   "name": "GOV.UK domains and subdomains",
+   "country": "United Kingdom",
+   "policy_url": "https://www.gov.uk/help/report-vulnerability",
+   "authorizes_testing": false,
+   "automated_tools": "restricted",
+   "scope": "Systems of the organisation, as described on the page",
+   "report_to": "HackerOne link on the policy page",
+   "summary": "Explains how to report a flaw. It does not permit anything that breaks the law, so it is listed as report-only.",
+   "rules": [
+    "No high-intensity, invasive or destructive scanning",
+    "Do not access more data than needed",
+    "Do not change data or disrupt services",
+    "No social engineering or physical testing",
+    "Delete retrieved data once the issue is fixed"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.gov.uk/help/report-vulnerability"
+  },
+  {
+   "id": "uk-home-office",
+   "name": "Home Office",
+   "country": "United Kingdom",
+   "policy_url": "https://www.gov.uk/guidance/report-a-vulnerability-on-a-home-office-system",
+   "authorizes_testing": false,
+   "automated_tools": "restricted",
+   "scope": "Systems of the organisation, as described on the page",
+   "report_to": "HackerOne link on the policy page",
+   "summary": "Explains how to report a flaw. It does not permit anything that breaks the law, so it is listed as report-only.",
+   "rules": [
+    "No high-intensity, invasive or destructive scanning",
+    "Do not access more data than needed",
+    "Do not change data or disrupt services",
+    "No social engineering or physical testing",
+    "Delete retrieved data once the issue is fixed"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.gov.uk/guidance/report-a-vulnerability-on-a-home-office-system"
+  },
+  {
+   "id": "uk-mod",
+   "name": "Ministry of Defence",
+   "country": "United Kingdom",
+   "policy_url": "https://www.gov.uk/guidance/report-a-vulnerability-on-an-mod-system",
+   "authorizes_testing": false,
+   "automated_tools": "restricted",
+   "scope": "Systems of the organisation, as described on the page",
+   "report_to": "HackerOne link on the policy page",
+   "summary": "Explains how to report a flaw. It does not permit anything that breaks the law, so it is listed as report-only.",
+   "rules": [
+    "No high-intensity, invasive or destructive scanning",
+    "Do not access more data than needed",
+    "Do not change data or disrupt services",
+    "No social engineering or physical testing",
+    "Delete retrieved data once the issue is fixed"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.gov.uk/guidance/report-a-vulnerability-on-an-mod-system"
+  },
+  {
+   "id": "uk-dwp",
+   "name": "Department for Work and Pensions",
+   "country": "United Kingdom",
+   "policy_url": "https://www.gov.uk/guidance/report-a-vulnerability-on-a-dwp-system",
+   "authorizes_testing": false,
+   "automated_tools": "restricted",
+   "scope": "Systems of the organisation, as described on the page",
+   "report_to": "HackerOne link on the policy page",
+   "summary": "Explains how to report a flaw. It does not permit anything that breaks the law, so it is listed as report-only.",
+   "rules": [
+    "No high-intensity, invasive or destructive scanning",
+    "Do not access more data than needed",
+    "Do not change data or disrupt services",
+    "No social engineering or physical testing",
+    "Delete retrieved data once the issue is fixed"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.gov.uk/guidance/report-a-vulnerability-on-a-dwp-system"
+  },
+  {
+   "id": "uk-fcdo",
+   "name": "Foreign, Commonwealth & Development Office",
+   "country": "United Kingdom",
+   "policy_url": "https://www.gov.uk/guidance/report-a-vulnerability-on-an-fcdo-system",
+   "authorizes_testing": false,
+   "automated_tools": "restricted",
+   "scope": "Systems of the organisation, as described on the page",
+   "report_to": "HackerOne link on the policy page",
+   "summary": "Explains how to report a flaw. It does not permit anything that breaks the law, so it is listed as report-only.",
+   "rules": [
+    "No high-intensity, invasive or destructive scanning",
+    "Do not access more data than needed",
+    "Do not change data or disrupt services",
+    "No social engineering or physical testing",
+    "Delete retrieved data once the issue is fixed"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.gov.uk/guidance/report-a-vulnerability-on-an-fcdo-system"
+  },
+  {
+   "id": "uk-defra",
+   "name": "Department for Environment, Food & Rural Affairs",
+   "country": "United Kingdom",
+   "policy_url": "https://www.gov.uk/guidance/report-a-vulnerability-on-a-defra-system",
+   "authorizes_testing": false,
+   "automated_tools": "restricted",
+   "scope": "Systems of the organisation, as described on the page",
+   "report_to": "HackerOne link on the policy page",
+   "summary": "Explains how to report a flaw. It does not permit anything that breaks the law, so it is listed as report-only.",
+   "rules": [
+    "No high-intensity, invasive or destructive scanning",
+    "Do not access more data than needed",
+    "Do not change data or disrupt services",
+    "No social engineering or physical testing",
+    "Delete retrieved data once the issue is fixed"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.gov.uk/guidance/report-a-vulnerability-on-a-defra-system"
+  },
+  {
+   "id": "uk-companies-house",
+   "name": "Companies House",
+   "country": "United Kingdom",
+   "policy_url": "https://www.gov.uk/guidance/report-a-vulnerability-on-a-companies-house-system",
+   "authorizes_testing": false,
+   "automated_tools": "restricted",
+   "scope": "Systems of the organisation, as described on the page",
+   "report_to": "HackerOne link on the policy page",
+   "summary": "Explains how to report a flaw. It does not permit anything that breaks the law, so it is listed as report-only.",
+   "rules": [
+    "No high-intensity, invasive or destructive scanning",
+    "Do not access more data than needed",
+    "Do not change data or disrupt services",
+    "No social engineering or physical testing",
+    "Delete retrieved data once the issue is fixed"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.gov.uk/guidance/report-a-vulnerability-on-a-companies-house-system"
+  },
+  {
+   "id": "uk-nhs-england",
+   "name": "NHS England",
+   "country": "United Kingdom",
+   "policy_url": "https://www.england.nhs.uk/security-vulnerability-disclosure/",
+   "authorizes_testing": false,
+   "automated_tools": "restricted",
+   "scope": "Systems of the organisation, as described on the page",
+   "report_to": "HackerOne link on the policy page",
+   "summary": "Explains how to report a flaw. It does not permit anything that breaks the law, so it is listed as report-only.",
+   "rules": [
+    "No high-intensity, invasive or destructive scanning",
+    "Do not access more data than needed",
+    "Do not change data or disrupt services",
+    "No social engineering or physical testing",
+    "Delete retrieved data once the issue is fixed"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.england.nhs.uk/security-vulnerability-disclosure/"
+  },
+  {
+   "id": "uk-wales",
+   "name": "Welsh Government",
+   "country": "United Kingdom",
+   "policy_url": "https://gov.wales/report-vulnerability-welsh-government-system",
+   "authorizes_testing": false,
+   "automated_tools": "restricted",
+   "scope": "Systems of the organisation, as described on the page",
+   "report_to": "HackerOne link on the policy page",
+   "summary": "Explains how to report a flaw. It does not permit anything that breaks the law, so it is listed as report-only.",
+   "rules": [
+    "No high-intensity, invasive or destructive scanning",
+    "Do not access more data than needed",
+    "Do not change data or disrupt services",
+    "No social engineering or physical testing",
+    "Delete retrieved data once the issue is fixed"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://gov.wales/report-vulnerability-welsh-government-system"
+  },
+  {
+   "id": "au-defence",
+   "name": "Department of Defence",
+   "country": "Australia",
+   "policy_url": "https://www.defence.gov.au/about/governance/vulnerability-disclosure-program",
+   "authorizes_testing": false,
+   "automated_tools": "forbidden",
+   "scope": "See the policy page",
+   "report_to": "Contact named on the policy page",
+   "summary": "Accepts reports. Port scanning and vulnerability scanning are prohibited.",
+   "rules": [
+    "No port scanning or vulnerability scanning",
+    "No denial-of-service or resource-exhaustion tests",
+    "No social engineering or physical testing",
+    "No code execution on its systems"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.defence.gov.au/about/governance/vulnerability-disclosure-program"
+  },
+  {
+   "id": "au-home-affairs",
+   "name": "Department of Home Affairs",
+   "country": "Australia",
+   "policy_url": "https://www.homeaffairs.gov.au/about-us/our-portfolios/cyber-security/vulnerability-disclosure-program",
+   "authorizes_testing": false,
+   "automated_tools": "forbidden",
+   "scope": "See the policy page",
+   "report_to": "Contact named on the policy page",
+   "summary": "Accepts reports. Reports from automated scanners are not allowed.",
+   "rules": [
+    "No automated vulnerability scan reports",
+    "No denial-of-service or resource-exhaustion tests",
+    "No social engineering or physical testing",
+    "No malware or data exfiltration",
+    "No testing of third-party websites"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.homeaffairs.gov.au/about-us/our-portfolios/cyber-security/vulnerability-disclosure-program"
+  },
+  {
+   "id": "au-dfat",
+   "name": "Department of Foreign Affairs and Trade",
+   "country": "Australia",
+   "policy_url": "https://www.dfat.gov.au/about-us/about-this-website/vulnerability-disclosure-policy",
+   "authorizes_testing": false,
+   "automated_tools": "forbidden",
+   "scope": "See the policy page",
+   "report_to": "Contact named on the policy page",
+   "summary": "States that the policy does not authorise hacking or penetration testing against its systems.",
+   "rules": [
+    "No penetration testing",
+    "No denial-of-service or resource-exhaustion tests"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.dfat.gov.au/about-us/about-this-website/vulnerability-disclosure-policy"
+  },
+  {
+   "id": "au-tax-ombudsman",
+   "name": "Inspector-General of Taxation and Taxation Ombudsman",
+   "country": "Australia",
+   "policy_url": "https://www.igt.gov.au/vulnerability-disclosure-program/",
+   "authorizes_testing": false,
+   "automated_tools": "forbidden",
+   "scope": "See the policy page",
+   "report_to": "Contact named on the policy page",
+   "summary": "Accepts reports. Automated assessment tools are not allowed.",
+   "rules": [
+    "No automated assessment tools",
+    "No denial-of-service or resource-exhaustion tests"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.igt.gov.au/vulnerability-disclosure-program/"
+  },
+  {
+   "id": "au-abs",
+   "name": "Australian Bureau of Statistics",
+   "country": "Australia",
+   "policy_url": "https://www.abs.gov.au/about/legislation-and-policy/security-vulnerability-disclosure",
+   "authorizes_testing": false,
+   "automated_tools": "not_stated",
+   "scope": "See the policy page",
+   "report_to": "Contact named on the policy page",
+   "summary": "Takes no legal action against people who report without exploiting the flaw or disclosing it early.",
+   "rules": [
+    "Do not exploit the vulnerability",
+    "Do not disclose it early",
+    "No denial-of-service or resource-exhaustion tests"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.abs.gov.au/about/legislation-and-policy/security-vulnerability-disclosure"
+  },
+  {
+   "id": "au-cdpp",
+   "name": "Commonwealth Director of Public Prosecutions",
+   "country": "Australia",
+   "policy_url": "https://www.cdpp.gov.au/vulnerability-disclosure-policy",
+   "authorizes_testing": false,
+   "automated_tools": "not_stated",
+   "scope": "See the policy page",
+   "report_to": "Contact named on the policy page",
+   "summary": "Commits to no legal action against researchers who discover and report a potential vulnerability.",
+   "rules": [
+    "No denial-of-service or resource-exhaustion tests"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.cdpp.gov.au/vulnerability-disclosure-policy"
+  },
+  {
+   "id": "sg-govtech",
+   "name": "Government Technology Agency",
+   "country": "Singapore",
+   "policy_url": "https://www.tech.gov.sg/report-vulnerability",
+   "authorizes_testing": false,
+   "automated_tools": "forbidden",
+   "scope": "Government internet-accessible applications",
+   "report_to": "Form on the policy page",
+   "summary": "States that the programme does not authorise any action against the law, and that attempts to exploit or test suspected vulnerabilities are prohibited.",
+   "rules": [
+    "No testing or exploiting of suspected vulnerabilities",
+    "No disruption of services",
+    "No disclosure before a fix"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.tech.gov.sg/report-vulnerability"
+  },
+  {
+   "id": "in-cert-in",
+   "name": "CERT-In",
+   "country": "India",
+   "policy_url": "https://www.cert-in.org.in/RVDCP.jsp",
+   "authorizes_testing": false,
+   "automated_tools": "not_stated",
+   "scope": "Vulnerabilities coordinated by the national CERT",
+   "report_to": "vdisclose@cert-in.org.in",
+   "summary": "Coordinates reports. The person who reports stays responsible for complying with all laws, including the IT Act, while finding the flaw.",
+   "rules": [
+    "Include a proof of concept or other evidence",
+    "The policy gives no exemption from the law"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.cert-in.org.in/RVDCP.jsp"
+  },
+  {
+   "id": "in-nciipc",
+   "name": "NCIIPC Responsible Vulnerability Disclosure Program",
+   "country": "India",
+   "policy_url": "https://nciipc.gov.in/trending/RVDP.html",
+   "authorizes_testing": false,
+   "automated_tools": "not_stated",
+   "scope": "Critical information infrastructure",
+   "report_to": "Contact named on the program page",
+   "summary": "Accepts reports about critical information infrastructure. Its testing rules could not be confirmed, so it is listed as report-only.",
+   "rules": [
+    "Read the program page before doing anything"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://nciipc.gov.in/trending/RVDP.html"
+  },
+  {
+   "id": "eu-commission",
+   "name": "European Commission",
+   "country": "European Union",
+   "policy_url": "https://commission.europa.eu/legal-notice/vulnerability-disclosure-policy_en",
+   "authorizes_testing": true,
+   "automated_tools": "forbidden",
+   "scope": "Commission sites under ec.europa.eu and commission.europa.eu, public addresses in AS42848 and software it publishes",
+   "report_to": "Contact named on the policy page",
+   "summary": "No legal action against good-faith researchers who follow the guidelines. Automated scanning is not allowed.",
+   "rules": [
+    "No automated scanning",
+    "No brute force",
+    "Report flaws in vendor products to the vendor"
+   ],
+   "reward": "none",
+   "scope_domains": [
+    "ec.europa.eu",
+    "*.ec.europa.eu",
+    "commission.europa.eu",
+    "*.commission.europa.eu"
+   ],
+   "verified": "2026-12-24",
+   "source": "https://commission.europa.eu/legal-notice/vulnerability-disclosure-policy_en"
+  },
+  {
+   "id": "de-bundeswehr",
+   "name": "Bundeswehr",
+   "country": "Germany",
+   "policy_url": "https://www.bundeswehr.de/de/security-policy",
+   "authorizes_testing": true,
+   "automated_tools": "restricted",
+   "scope": "All Bundeswehr websites and IT systems reachable from the internet; check the legal notice of each site",
+   "report_to": "Contact named on the policy page",
+   "summary": "Consent for researchers who follow the policy. Scanners may be used only at an intensity that does not affect availability.",
+   "rules": [
+    "No invasive mass scanning",
+    "No denial-of-service or resource-exhaustion tests",
+    "No social engineering or spam",
+    "Do not exploit the flaw",
+    "No publication until fixed or allowed in writing"
+   ],
+   "reward": "thank-you and coin",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.bundeswehr.de/de/security-policy"
+  },
+  {
+   "id": "nl-ncsc",
+   "name": "National Cyber Security Centre",
+   "country": "Netherlands",
+   "policy_url": "https://www.ncsc.nl/en/services/report-a-vulnerability",
+   "authorizes_testing": false,
+   "automated_tools": "not_stated",
+   "scope": "Systems of the Dutch central government",
+   "report_to": "Form on the policy page",
+   "summary": "First contact point for flaws in central government systems. Reports that follow the procedure have no legal consequences.",
+   "rules": [
+    "Do nothing beyond what is needed to show the problem",
+    "Do not share details before it is resolved"
+   ],
+   "reward": "none",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.ncsc.nl/en/services/report-a-vulnerability"
+  },
+  {
+   "id": "ch-bacs",
+   "name": "National Cyber Security Centre (BACS)",
+   "country": "Switzerland",
+   "policy_url": "https://www.bacs.admin.ch/en/reporting-a-vulnerability",
+   "authorizes_testing": false,
+   "automated_tools": "not_stated",
+   "scope": "Assets of the Federal Administration",
+   "report_to": "Form on the page",
+   "summary": "Accepts reports about federal systems. Paid programs need registration at https://www.bugbounty.ch/ncsc.",
+   "rules": [
+    "Read the disclosure policy linked on the page first"
+   ],
+   "reward": "only in the registered bug bounty program",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://www.bacs.admin.ch/en/reporting-a-vulnerability"
+  },
+  {
+   "id": "un-secretariat",
+   "name": "United Nations Secretariat",
+   "country": "International",
+   "policy_url": "https://unite.un.org/en/united-nations-responsible-disclosure-reporter-acknowledgment-policy",
+   "authorizes_testing": false,
+   "automated_tools": "not_stated",
+   "scope": "Publicly accessible ICT resources of the UN Secretariat",
+   "report_to": "infosec@un.org",
+   "summary": "Accepts and acknowledges reports. Other UN agencies have their own contacts.",
+   "rules": [
+    "Keep findings private for at least 90 days",
+    "No denial-of-service or resource-exhaustion tests"
+   ],
+   "reward": "hall of fame",
+   "scope_domains": [],
+   "verified": "2026-12-24",
+   "source": "https://unite.un.org/en/united-nations-responsible-disclosure-reporter-acknowledgment-policy"
+  }
+ ]
+}
