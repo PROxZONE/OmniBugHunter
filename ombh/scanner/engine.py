@@ -62,10 +62,10 @@ class ScanResult:
 def load_recipe(path: str | Path | None) -> dict[str, Any]:
     if not path:
         return {}
-    p = Path(path)
-    if not p.exists():
-        return {}
-    return json.loads(p.read_text())
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("the recipe must be a JSON object")
+    return data
 
 
 def _recipe_for(recipe: dict[str, Any], target: str, first: bool) -> dict[str, Any]:

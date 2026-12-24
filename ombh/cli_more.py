@@ -10,6 +10,7 @@ from . import compliance, history, intel
 from .gov import programs as gov_programs
 from .gov import templates as gov_templates
 from .nuclei_import import ImportProblem, import_folder
+from .scanner import catalog
 from .scanner.base import check_catalog
 from .scanner.signatures import bundled, user_templates
 
@@ -36,6 +37,9 @@ def _write_new(path: str, data: dict, force: bool) -> int:
 
 
 def cmd_checks(args) -> int:
+    if args.markdown:
+        print(catalog.markdown(), end="")
+        return 0
     rows = [r for r in check_catalog() if (not args.risk or r["risk"] == args.risk) and args.search.lower() in json.dumps(r).lower()]
     if args.json:
         return _dump(rows)
@@ -211,6 +215,7 @@ def add_commands(sub) -> None:
     p.add_argument("--risk", choices=["safe", "active", "intrusive"], default="")
     p.add_argument("--search", "-s", default="")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--markdown", action="store_true", help="the table used in docs/CHECKS.md")
     p.set_defaults(func=cmd_checks)
 
     p = sub.add_parser("programs", help="official government disclosure programs, and scope files for them or for your own systems")

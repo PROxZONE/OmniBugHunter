@@ -132,7 +132,7 @@ class ServerSoftwareCheck(Check):
             description=f"{name}{' ' + version if version else ''} is used here. CISA lists {len(known)} vulnerabilities of this product that were used in real attacks. The newest: "
             + "; ".join(f"{k['cve']} ({k['added']}) {k['name']}" for k in newest[:5]) + ". This is a reminder to check, not a proven bug.",
             impact="Unpatched copies of this product are attacked regularly.",
-            remediation=f"Compare the installed version with the vendor's fixes. List them with: ombh intel search --vendor \"{newest[0]['vendor']}\"",
+            remediation=f"Compare the installed version with the vendor's fixes. List them with: ombh intel search {newest[0]['vendor']} {newest[0]['product']}",
             cwe="CWE-1395",
             evidence=[{"notes": f"{name} seen at {url}"}],
             tags=["component", "kev-review"],

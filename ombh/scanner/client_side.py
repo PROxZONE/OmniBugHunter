@@ -446,7 +446,7 @@ class WebSocketOriginCheck(Check):
     def run(self, ctx: ScanContext) -> list[Finding]:
         origin = ctx.client.origin(ctx.base_url)
         host = urlsplit(origin).netloc
-        urls = set()
+        urls = {urljoin(origin + "/", re.sub(r"^ws", "http", u)) for u in ctx.recipe.get("websocket") or []}
         for _, code in scripts(ctx):
             for raw in re.findall(r"new\s+WebSocket\(\s*[\"'`]([^\"'`]+)[\"'`]", code):
                 address = re.sub(r"^ws", "http", re.sub(r"\$\{[^}]*(?:host|origin)[^}]*\}", host, raw))

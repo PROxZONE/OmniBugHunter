@@ -330,9 +330,11 @@ class UnsafeDeserializationCheck(PointCheck):
             for _ in range(2):
                 word = token("de")
                 good, cut, junk = _pickle(f"V{word}\n.", form), _pickle(f"V{word}\n", form), _pickle(word, form)
-                answers = [send(ctx, point, v) for v in (good, cut, junk)]
-                views = [_view(r, v, f"V{word}", word) for r, v in zip(answers, (good, cut, junk))]
-                if 0 in [r.status for r in answers] or views[0] == views[1] or views[1] != views[2]:
+                near = _pickle(f"V{word}\n,", form)  # same shape as the good one, but not a pickle
+                sent = (good, cut, junk, near)
+                answers = [send(ctx, point, v) for v in sent]
+                views = [_view(r, v, f"V{word}", word) for r, v in zip(answers, sent)]
+                if 0 in [r.status for r in answers] or views[0] == views[1] or not views[1] == views[2] == views[3]:
                     break
                 rounds.append(answers)
             if len(rounds) == 2:

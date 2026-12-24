@@ -223,6 +223,8 @@ def executable_context(body: str, marker: str) -> str:
 
 
 def renders_html(resp: Response) -> bool:
+    if 300 <= resp.status < 400:
+        return False  # the browser follows the redirect and never shows this page
     ctype = resp.content_type
     if ctype in ("text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "application/xml"):
         return True

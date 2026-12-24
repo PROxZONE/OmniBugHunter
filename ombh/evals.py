@@ -188,7 +188,7 @@ def run_eval(
             },
         }
         if llm_models:
-            router = ModelRouter(llm_models, max_tokens=900, cost_limit_usd=LLM_COST_LIMIT_USD)
+            router = ModelRouter(llm_models, max_tokens=2048, cost_limit_usd=LLM_COST_LIMIT_USD)
             t0 = time.monotonic()
             tri = triage_findings(router, result.findings, log=log, scope=policy)
             elapsed = (time.monotonic() - t0) * 1000

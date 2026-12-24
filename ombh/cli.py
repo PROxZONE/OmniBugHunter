@@ -37,6 +37,15 @@ def _load_scope(path: str) -> ScopePolicy:
         raise SystemExit(2)
 
 
+def _load_recipe(path: str) -> dict:
+    try:
+        return load_recipe(path)
+    except (OSError, ValueError) as exc:
+        # Going on without it would skip checks and still look like a full test.
+        print(f"cannot read the recipe file {path}: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
+
+
 def _emit_outputs(args, result, policy: ScopePolicy) -> None:
     out_json = args.out or "findings.json"
     result.store.path = Path(out_json)
@@ -104,7 +113,7 @@ def cmd_providers(_args) -> int:
 
 def cmd_scan(args) -> int:
     policy = _load_scope(args.scope)
-    recipe = load_recipe(args.recipe)
+    recipe = _load_recipe(args.recipe)
     checks, skip = _names(args.checks), _names(args.skip)
     unknown = [c for c in [*(checks or []), *(skip or [])] if c not in all_check_names()]
     if unknown:
@@ -131,7 +140,7 @@ def cmd_scan(args) -> int:
 
 def cmd_hunt(args) -> int:
     policy = _load_scope(args.scope)
-    recipe = load_recipe(args.recipe)
+    recipe = _load_recipe(args.recipe)
     models = [m.strip() for m in args.model.split(",") if m.strip()] or None
     try:
         router = ModelRouter(models, max_tokens=args.max_tokens, cost_limit_usd=args.max_cost)
@@ -200,7 +209,7 @@ def cmd_triage(args) -> int:
     models = [m.strip() for m in args.model.split(",") if m.strip()] or None
     scope = _load_scope(args.scope) if args.scope else None
     try:
-        router = ModelRouter(models, max_tokens=900)
+        router = ModelRouter(models, max_tokens=2048)
         tri = triage_findings(router, store.all(), log=_log(args.quiet), scope=scope)
     except LLMError as exc:
         print(str(exc), file=sys.stderr)
@@ -665,7 +674,18 @@ def cmd_resources(args) -> int:
 
 
 def cmd_lab(args) -> int:
-    run_lab(args.host, args.port)
+    if args.site == "shop":
+        if args.safe or args.config:
+            print("--safe and --config belong to --site agency", file=sys.stderr)
+            return 2
+        run_lab(args.host, args.port)
+        return 0
+    from .lab.agency import run_agency, write_config
+
+    if args.config:
+        for path in write_config(args.config, args.host, args.port):
+            print(f"written: {path}")
+    run_agency(args.host, args.port, safe=args.safe)
     return 0
 
 
@@ -783,6 +803,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("lab", help="run the deliberately vulnerable OmniLab fixture on 127.0.0.1")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--site", choices=["shop", "agency"], default="shop", help="shop: web shop with an API; agency: public-service portal")
+    p.add_argument("--safe", action="store_true", help="agency only: the same site with every flaw fixed, to look for false alarms")
+    p.add_argument("--config", default="", metavar="DIR", help="agency only: write a matching scope.json and recipe.json to this folder")
     p.set_defaults(func=cmd_lab)
 
     add_commands(sub)

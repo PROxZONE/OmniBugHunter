@@ -17,6 +17,7 @@ import re
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 ACCOUNTS = {"token-alice": "alice", "token-bob": "bob"}
@@ -413,3 +414,32 @@ RECIPE = {
     "websocket": ["/ws"],
 }
 IDENTITIES = {n: {"username": n, "headers": {"X-Session": f"token-{n}"}} for n in ("alice", "bob")}
+
+
+def write_config(folder: str, host: str = "127.0.0.1", port: int = 8765) -> list[Path]:
+    """Scope and recipe that fit this practice site. Existing files are kept."""
+    scope = {
+        "engagement": "practice-agency", "targets": [f"http://{host}:{port}"], "authorized": True,
+        "authorization_note": "OmniLab Agency, my own practice site on this computer", "allow_local": True,
+        "max_rps": 200, "max_requests": 20000, "identities": IDENTITIES,
+    }
+    written = []
+    for name, data in (("scope.json", scope), ("recipe.json", RECIPE)):
+        path = Path(folder) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.exists():
+            path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            written.append(path)
+    return written
+
+
+def run_agency(host: str = "127.0.0.1", port: int = 8765, safe: bool = False) -> None:
+    server = make_agency(host, port, safe)
+    kind = "every flaw fixed" if safe else "deliberately vulnerable"
+    print(f"OmniLab Agency ({kind}) listening on http://{host}:{server.server_address[1]} (Ctrl+C to stop)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()

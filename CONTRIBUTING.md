@@ -34,7 +34,9 @@ All four must pass. The suite makes no network calls and needs no API keys.
 - Keep deterministic checks deterministic and offline-testable.
 - Never weaken the scope guard, authorization requirements, request limits or the tool approval gate.
 - Do not add credential cracking, brute force, denial-of-service or destructive behavior.
-- Update `README.md` and `CHANGELOG.md` when behavior or CLI flags change.
+- Update `README.md`, the page in `docs/` and `CHANGELOG.md` when behavior or CLI flags change. `tests/test_docs.py` checks the numbers, the links and the check table.
+- A new check needs a planted flaw in a practice site and a fixed twin that stays quiet, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#add-a-check).
+- Bundled data from other projects needs an entry in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - Follow the existing code style: standard library only for the core package, type hints and `from __future__ import annotations`.
 
 ## Reporting bugs and requesting features
