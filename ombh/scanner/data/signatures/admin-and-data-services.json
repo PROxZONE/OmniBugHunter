@@ -1,0 +1,878 @@
+{
+ "version": 1,
+ "pack": "admin-and-data-services",
+ "signatures": [
+  {
+   "id": "jenkins-open",
+   "paths": [
+    "/script",
+    "/jenkins/script"
+   ],
+   "title": "Jenkins script console is open",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "<title>[^<]*(?:Script Console|Jenkins)[^<]*</title>.*println\\(Jenkins\\.instance"
+   ],
+   "product": "jenkins"
+  },
+  {
+   "id": "jenkins",
+   "paths": [
+    "/login",
+    "/jenkins/login",
+    "/"
+   ],
+   "title": "Jenkins is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "status": [
+    200,
+    403
+   ],
+   "headers": [
+    "(?mi)^x-jenkins: [\\d.]+"
+   ],
+   "product": "jenkins",
+   "version_header": "x-jenkins"
+  },
+  {
+   "id": "jenkins-users",
+   "paths": [
+    "/asynchPeople/",
+    "/jenkins/asynchPeople/"
+   ],
+   "title": "Jenkins user list is public",
+   "severity": "medium",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "<title>People - ?\\[?Jenkins|People \\[Jenkins\\]"
+   ],
+   "product": "jenkins"
+  },
+  {
+   "id": "grafana",
+   "paths": [
+    "/login"
+   ],
+   "title": "Grafana login is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>Grafana</title>|window\\.grafanaBootData"
+   ],
+   "product": "grafana",
+   "version": "\"version\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "grafana-traversal",
+   "paths": [
+    "/public/plugins/alertlist/..%2f..%2f..%2f..%2f..%2f..%2f..%2f..%2f..%2f..%2fetc/passwd",
+    "/public/plugins/graph/..%2f..%2f..%2f..%2f..%2f..%2f..%2f..%2f..%2f..%2fetc/passwd"
+   ],
+   "title": "Grafana path traversal (CVE-2021-43798)",
+   "severity": "high",
+   "class": "component.known_vulnerability",
+   "body": [
+    "root:[^:]*:0:0:"
+   ],
+   "risk": "active",
+   "tags": [
+    "cve-2021-43798"
+   ],
+   "cwe": "CWE-22",
+   "product": "grafana"
+  },
+  {
+   "id": "grafana-anon",
+   "paths": [
+    "/api/dashboards/home"
+   ],
+   "title": "Grafana dashboards are open to anyone",
+   "severity": "medium",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"isHome\"\\s*:\\s*true|\"dashboard\"\\s*:\\s*\\{"
+   ],
+   "product": "grafana"
+  },
+  {
+   "id": "prometheus",
+   "paths": [
+    "/api/v1/targets",
+    "/prometheus/api/v1/targets"
+   ],
+   "title": "Prometheus is open to anyone",
+   "severity": "medium",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"activeTargets\"\\s*:"
+   ],
+   "product": "prometheus"
+  },
+  {
+   "id": "metrics",
+   "paths": [
+    "/metrics",
+    "/actuator/prometheus"
+   ],
+   "title": "Internal metrics are public",
+   "severity": "low",
+   "class": "exposure.framework_debug",
+   "body": [
+    "(?m)^# (?:HELP|TYPE) \\w+"
+   ]
+  },
+  {
+   "id": "kibana",
+   "paths": [
+    "/api/status",
+    "/kibana/api/status"
+   ],
+   "title": "Kibana is open to anyone",
+   "severity": "high",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"kibana\"|core:elasticsearch|\"build_hash\""
+   ],
+   "headers": [
+    "(?mi)^kbn-(?:name|version|license-sig)"
+   ],
+   "product": "kibana",
+   "version": "\"number\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "elasticsearch",
+   "paths": [
+    "/",
+    "/_cluster/health"
+   ],
+   "title": "Elasticsearch / OpenSearch is open to anyone",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"cluster_name\"\\s*:.*(?:\"lucene_version\"|\"number_of_nodes\")"
+   ],
+   "product": "elasticsearch",
+   "version": "\"number\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "couchdb",
+   "paths": [
+    "/_all_dbs"
+   ],
+   "title": "CouchDB is open to anyone",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "^\\s*\\[\\s*\""
+   ],
+   "headers": [
+    "(?mi)^server: CouchDB"
+   ],
+   "product": "couchdb"
+  },
+  {
+   "id": "solr",
+   "paths": [
+    "/solr/admin/info/system?wt=json",
+    "/solr/admin/cores?wt=json"
+   ],
+   "title": "Apache Solr administration is open",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"solr_home\"|\"solr-spec-version\"|\"instanceDir\""
+   ],
+   "product": "solr",
+   "version": "\"solr-spec-version\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "docker-api",
+   "paths": [
+    "/version",
+    "/info"
+   ],
+   "title": "Docker API is open: full control of the host",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"ApiVersion\"\\s*:.*\"(?:GoVersion|MinAPIVersion)\"|\"DockerRootDir\""
+   ],
+   "product": "docker",
+   "version": "\"Version\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "docker-registry",
+   "paths": [
+    "/v2/_catalog"
+   ],
+   "title": "Docker registry is open to anyone",
+   "severity": "high",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"repositories\"\\s*:\\s*\\["
+   ]
+  },
+  {
+   "id": "kubernetes-api",
+   "paths": [
+    "/api/v1/namespaces",
+    "/api/v1/pods"
+   ],
+   "title": "Kubernetes API gives data without login",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"kind\"\\s*:\\s*\"(?:Namespace|Pod)List\""
+   ],
+   "product": "kubernetes"
+  },
+  {
+   "id": "kubernetes-version",
+   "paths": [
+    "/version"
+   ],
+   "title": "Kubernetes API is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"gitVersion\"\\s*:\\s*\"v[\\d.]+.*\"platform\""
+   ],
+   "product": "kubernetes",
+   "version": "\"gitVersion\"\\s*:\\s*\"v([\\d.]+)"
+  },
+  {
+   "id": "kubelet",
+   "paths": [
+    "/pods",
+    "/runningpods/"
+   ],
+   "title": "Kubelet lists workloads without login",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"kind\"\\s*:\\s*\"PodList\""
+   ],
+   "product": "kubernetes"
+  },
+  {
+   "id": "kubernetes-dashboard",
+   "paths": [
+    "/api/v1/login/status",
+    "/kubernetes-dashboard/"
+   ],
+   "title": "Kubernetes dashboard is reachable",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"tokenPresent\"\\s*:|<title>Kubernetes Dashboard"
+   ],
+   "product": "kubernetes"
+  },
+  {
+   "id": "etcd",
+   "paths": [
+    "/v2/keys/",
+    "/v2/members"
+   ],
+   "title": "etcd is open to anyone",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"action\"\\s*:\\s*\"get\".*\"node\"|\"clientURLs\""
+   ],
+   "product": "etcd"
+  },
+  {
+   "id": "consul",
+   "paths": [
+    "/v1/agent/self",
+    "/v1/catalog/services"
+   ],
+   "title": "Consul is open to anyone",
+   "severity": "high",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"Config\"\\s*:\\s*\\{.*\"Datacenter\"|\"consul\"\\s*:\\s*\\["
+   ],
+   "product": "consul"
+  },
+  {
+   "id": "vault",
+   "paths": [
+    "/v1/sys/health"
+   ],
+   "title": "HashiCorp Vault is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"sealed\"\\s*:.*\"cluster_name\"|\"initialized\"\\s*:.*\"sealed\""
+   ],
+   "status": [
+    200,
+    429,
+    472,
+    473,
+    501,
+    503
+   ],
+   "product": "vault",
+   "version": "\"version\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "nomad",
+   "paths": [
+    "/v1/jobs"
+   ],
+   "title": "HashiCorp Nomad jobs are public",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"JobSummary\"|\"JobModifyIndex\""
+   ],
+   "product": "nomad"
+  },
+  {
+   "id": "rabbitmq",
+   "paths": [
+    "/api/overview",
+    "/"
+   ],
+   "title": "RabbitMQ management is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "status": [
+    200,
+    401
+   ],
+   "headers_any": [
+    "(?mi)^www-authenticate:.*RabbitMQ Management"
+   ],
+   "any": [
+    "<title>RabbitMQ Management</title>"
+   ],
+   "product": "rabbitmq"
+  },
+  {
+   "id": "activemq",
+   "paths": [
+    "/admin/",
+    "/"
+   ],
+   "title": "ActiveMQ console is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "status": [
+    200,
+    401
+   ],
+   "headers_any": [
+    "(?mi)^www-authenticate:.*ActiveMQRealm"
+   ],
+   "any": [
+    "<title>Apache ActiveMQ</title>|Welcome to the Apache ActiveMQ"
+   ],
+   "product": "activemq"
+  },
+  {
+   "id": "hadoop-yarn",
+   "paths": [
+    "/ws/v1/cluster/info",
+    "/cluster/cluster"
+   ],
+   "title": "Hadoop YARN is open: anyone can run jobs",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"resourceManagerVersion\"|ResourceManager version"
+   ],
+   "product": "hadoop",
+   "version": "\"hadoopVersion\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "hadoop-hdfs",
+   "paths": [
+    "/webhdfs/v1/?op=LISTSTATUS",
+    "/dfshealth.html"
+   ],
+   "title": "Hadoop file system is open",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"FileStatuses\"\\s*:|<title>Namenode information</title>"
+   ],
+   "product": "hadoop"
+  },
+  {
+   "id": "spark",
+   "paths": [
+    "/api/v1/applications"
+   ],
+   "title": "Apache Spark is open to anyone",
+   "severity": "high",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"attempts\"\\s*:\\s*\\[.*\"sparkUser\""
+   ],
+   "product": "spark"
+  },
+  {
+   "id": "airflow",
+   "paths": [
+    "/api/v1/health",
+    "/health"
+   ],
+   "title": "Apache Airflow is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"metadatabase\"\\s*:.*\"scheduler\""
+   ],
+   "product": "airflow"
+  },
+  {
+   "id": "jupyter",
+   "paths": [
+    "/api/contents",
+    "/tree"
+   ],
+   "title": "Jupyter notebook is open: anyone can run code",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"content\"\\s*:\\s*\\[.*\"(?:mimetype|last_modified)\"|<title>Home Page - Select or create a notebook"
+   ],
+   "product": "jupyter"
+  },
+  {
+   "id": "phpmyadmin",
+   "paths": [
+    "/phpmyadmin/",
+    "/phpMyAdmin/",
+    "/pma/",
+    "/mysql/",
+    "/dbadmin/"
+   ],
+   "title": "phpMyAdmin is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>phpMyAdmin|pma_username|PMA_VERSION"
+   ],
+   "product": "phpmyadmin",
+   "version": "(?:PMA_VERSION:\\\"|phpmyadmin\\.css\\.php\\?[^\\\"]*v=|\\?v=)([\\d.]+)"
+  },
+  {
+   "id": "adminer",
+   "paths": [
+    "/adminer.php",
+    "/adminer/",
+    "/adminer-4.8.1.php",
+    "/db.php"
+   ],
+   "title": "Adminer is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>[^<]*Adminer</title>|adminer\\.org"
+   ],
+   "product": "adminer",
+   "version": "<span class=\\\"version\\\">([\\d.]+)"
+  },
+  {
+   "id": "pgadmin",
+   "paths": [
+    "/pgadmin4/login",
+    "/login?next=/browser/"
+   ],
+   "title": "pgAdmin is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>pgAdmin 4</title>"
+   ],
+   "product": "pgadmin"
+  },
+  {
+   "id": "mongo-express",
+   "paths": [
+    "/mongo-express/",
+    "/db/admin/"
+   ],
+   "title": "mongo-express is open",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "<title>[^<]*Mongo Express"
+   ],
+   "product": "mongo-express"
+  },
+  {
+   "id": "redis-commander",
+   "paths": [
+    "/redis-commander/"
+   ],
+   "title": "Redis Commander is open",
+   "severity": "high",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "<title>[^<]*Redis Commander"
+   ]
+  },
+  {
+   "id": "minio",
+   "paths": [
+    "/minio/health/live",
+    "/minio/login"
+   ],
+   "title": "MinIO is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "headers": [
+    "(?mi)^server: MinIO"
+   ],
+   "product": "minio"
+  },
+  {
+   "id": "minio-leak",
+   "paths": [
+    "/minio/bootstrap/v1/verify"
+   ],
+   "title": "MinIO gives away its keys (CVE-2023-28432)",
+   "severity": "critical",
+   "class": "component.known_vulnerability",
+   "body": [
+    "MINIO_ROOT_(?:USER|PASSWORD)|MINIO_SECRET_KEY"
+   ],
+   "method": "POST",
+   "risk": "active",
+   "tags": [
+    "cve-2023-28432"
+   ],
+   "product": "minio",
+   "mask": true
+  },
+  {
+   "id": "nexus",
+   "paths": [
+    "/service/rest/v1/status",
+    "/nexus/"
+   ],
+   "title": "Sonatype Nexus is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "status": [
+    200
+   ],
+   "headers": [
+    "(?mi)^server: Nexus/"
+   ],
+   "product": "nexus",
+   "version_header": "server"
+  },
+  {
+   "id": "artifactory",
+   "paths": [
+    "/artifactory/api/system/version"
+   ],
+   "title": "JFrog Artifactory is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"revision\"\\s*:.*\"addons\""
+   ],
+   "product": "artifactory",
+   "version": "\"version\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "sonarqube",
+   "paths": [
+    "/api/system/status"
+   ],
+   "title": "SonarQube is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"status\"\\s*:\\s*\"UP\""
+   ],
+   "product": "sonarqube",
+   "version": "\"version\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "sonarqube-open",
+   "paths": [
+    "/api/components/search_projects"
+   ],
+   "title": "SonarQube projects are open to anyone",
+   "severity": "medium",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"components\"\\s*:\\s*\\[\\s*\\{.*\"qualifier\""
+   ],
+   "product": "sonarqube"
+  },
+  {
+   "id": "gitlab",
+   "paths": [
+    "/users/sign_in",
+    "/-/manifest.json"
+   ],
+   "title": "GitLab is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>[^<]*GitLab</title>|\\\"name\\\":\\\"GitLab\\\""
+   ],
+   "product": "gitlab"
+  },
+  {
+   "id": "gitlab-users",
+   "paths": [
+    "/api/v4/projects"
+   ],
+   "title": "GitLab public projects can be listed",
+   "severity": "info",
+   "class": "exposure.info",
+   "body": [
+    "\"path_with_namespace\"\\s*:"
+   ],
+   "product": "gitlab"
+  },
+  {
+   "id": "gitea",
+   "paths": [
+    "/user/login",
+    "/explore/repos"
+   ],
+   "title": "Gitea or Gogs is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "Powered by Gitea|Gogs Version|content=\\\"Gitea"
+   ],
+   "product": "gitea",
+   "version": "Gitea (?:Version|version)?:?\\s*([\\d.]+)"
+  },
+  {
+   "id": "argocd",
+   "paths": [
+    "/api/version"
+   ],
+   "title": "Argo CD is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"Version\"\\s*:\\s*\"v[\\d.]+\\+"
+   ],
+   "product": "argocd",
+   "version": "\"Version\"\\s*:\\s*\"v([\\d.]+)"
+  },
+  {
+   "id": "portainer",
+   "paths": [
+    "/api/status"
+   ],
+   "title": "Portainer is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"InstanceID\"\\s*:"
+   ],
+   "product": "portainer",
+   "version": "\"Version\"\\s*:\\s*\"([\\d.]+)"
+  },
+  {
+   "id": "rancher",
+   "paths": [
+    "/v3-public"
+   ],
+   "title": "Rancher is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"authProviders\"\\s*:"
+   ],
+   "product": "rancher"
+  },
+  {
+   "id": "zabbix",
+   "paths": [
+    "/zabbix/",
+    "/zabbix/index.php"
+   ],
+   "title": "Zabbix is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>[^<]*Zabbix</title>|Zabbix SIA"
+   ],
+   "product": "zabbix"
+  },
+  {
+   "id": "nagios",
+   "paths": [
+    "/nagios/",
+    "/nagiosxi/login.php"
+   ],
+   "title": "Nagios is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "status": [
+    200,
+    401
+   ],
+   "headers_any": [
+    "(?mi)^www-authenticate:.*Nagios"
+   ],
+   "any": [
+    "<title>[^<]*Nagios"
+   ],
+   "product": "nagios"
+  },
+  {
+   "id": "cacti",
+   "paths": [
+    "/cacti/",
+    "/cacti/index.php"
+   ],
+   "title": "Cacti is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>Login to Cacti|Cacti Group"
+   ],
+   "product": "cacti",
+   "version": "Version ([\\d.]+)"
+  },
+  {
+   "id": "splunk",
+   "paths": [
+    "/en-US/account/login",
+    "/services/server/info"
+   ],
+   "title": "Splunk is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "splunkd|Splunk Inc\\."
+   ],
+   "product": "splunk",
+   "version": "(?:version=|name=\"version\">)\"?([\\d.]+)"
+  },
+  {
+   "id": "webmin",
+   "paths": [
+    "/session_login.cgi",
+    "/"
+   ],
+   "title": "Webmin is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "status": [
+    200,
+    401
+   ],
+   "headers": [
+    "(?mi)^server: MiniServ/"
+   ],
+   "product": "webmin",
+   "version_header": "server"
+  },
+  {
+   "id": "cpanel",
+   "paths": [
+    "/login/",
+    "/cpanel"
+   ],
+   "title": "cPanel or WHM login is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>(?:cPanel|WHM) Login"
+   ],
+   "product": "cpanel"
+  },
+  {
+   "id": "plesk",
+   "paths": [
+    "/login_up.php"
+   ],
+   "title": "Plesk login is reachable",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>Plesk [\\w ]*[\\d.]+"
+   ],
+   "product": "plesk",
+   "version": "<title>Plesk [\\w ]*?([\\d.]+)"
+  },
+  {
+   "id": "keycloak",
+   "paths": [
+    "/realms/master",
+    "/auth/realms/master"
+   ],
+   "title": "Keycloak master realm is reachable",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "\"realm\"\\s*:\\s*\"master\".*\"public_key\""
+   ],
+   "product": "keycloak"
+  },
+  {
+   "id": "swagger-ui",
+   "paths": [
+    "/swagger-ui.html",
+    "/swagger-ui/index.html",
+    "/swagger/index.html",
+    "/api-docs",
+    "/v2/api-docs",
+    "/v3/api-docs",
+    "/swagger/v1/swagger.json",
+    "/api/swagger.json",
+    "/api/openapi.json",
+    "/redoc"
+   ],
+   "title": "API documentation is public",
+   "severity": "info",
+   "class": "exposure.api_docs",
+   "body": [
+    "<title>Swagger UI</title>|<redoc|\\\"(?:swagger|openapi)\\\"\\s*:\\s*\\\"\\d"
+   ],
+   "cwe": "CWE-200"
+  },
+  {
+   "id": "graphql-ide",
+   "paths": [
+    "/graphiql",
+    "/playground",
+    "/altair",
+    "/voyager",
+    "/graphql/console"
+   ],
+   "title": "GraphQL console is public",
+   "severity": "low",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>(?:GraphiQL|GraphQL Playground|Altair)|graphiql\\.(?:min\\.)?js"
+   ]
+  },
+  {
+   "id": "wsdl-list",
+   "paths": [
+    "/services",
+    "/services/",
+    "/webservices",
+    "/ws/"
+   ],
+   "title": "List of SOAP services is public",
+   "severity": "low",
+   "class": "exposure.api_docs",
+   "body": [
+    "Available (?:SOAP|RESTful) services:|CXF - Service list"
+   ]
+  }
+ ]
+}

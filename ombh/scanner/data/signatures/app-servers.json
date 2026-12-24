@@ -1,0 +1,721 @@
+{
+ "version": 1,
+ "pack": "app-servers",
+ "signatures": [
+  {
+   "id": "tomcat-manager",
+   "paths": [
+    "/manager/html",
+    "/manager/status",
+    "/manager/text/list"
+   ],
+   "title": "Tomcat Manager is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "status": [
+    401
+   ],
+   "headers": [
+    "(?mi)^www-authenticate:.*Tomcat Manager"
+   ],
+   "product": "tomcat"
+  },
+  {
+   "id": "tomcat-manager-blocked",
+   "paths": [
+    "/manager/html"
+   ],
+   "title": "Tomcat Manager is installed",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "You are not authorized to view this page|CATALINA_BASE/conf/tomcat-users\\.xml|manager-gui"
+   ],
+   "status": [
+    403
+   ],
+   "product": "tomcat"
+  },
+  {
+   "id": "tomcat-manager-open",
+   "paths": [
+    "/manager/html",
+    "/manager/status"
+   ],
+   "title": "Tomcat Manager is open without login",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "Tomcat Web Application Manager|<title>/manager</title>|Server Status</title>"
+   ],
+   "product": "tomcat"
+  },
+  {
+   "id": "tomcat-host-manager",
+   "paths": [
+    "/host-manager/html"
+   ],
+   "title": "Tomcat Host Manager is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "status": [
+    401
+   ],
+   "headers": [
+    "(?mi)^www-authenticate:.*Tomcat Host Manager"
+   ],
+   "product": "tomcat"
+  },
+  {
+   "id": "tomcat-default",
+   "paths": [
+    "/"
+   ],
+   "title": "Tomcat default page: server is not configured",
+   "severity": "low",
+   "class": "misconfig.default_page",
+   "body": [
+    "<title>Apache Tomcat(?:/[\\d.]+)?</title>"
+   ],
+   "product": "tomcat",
+   "version": "Apache Tomcat/([\\d.]+(?:-M\\d+)?)"
+  },
+  {
+   "id": "tomcat-version",
+   "paths": [
+    "/ombh-not-here-%5B"
+   ],
+   "title": "Tomcat error page shows its version",
+   "severity": "info",
+   "class": "misconfig.server_banner",
+   "body": [
+    "Apache Tomcat/[\\d.]+"
+   ],
+   "status": [
+    400,
+    404
+   ],
+   "product": "tomcat",
+   "version": "Apache Tomcat/([\\d.]+(?:-M\\d+)?)"
+  },
+  {
+   "id": "tomcat-docs",
+   "paths": [
+    "/docs/RELEASE-NOTES.txt"
+   ],
+   "title": "Tomcat documentation is public",
+   "severity": "low",
+   "class": "misconfig.default_page",
+   "body": [
+    "Apache Tomcat Version [\\d.]+"
+   ],
+   "product": "tomcat",
+   "version": "Apache Tomcat Version ([\\d.]+(?:-M\\d+)?)"
+  },
+  {
+   "id": "tomcat-examples",
+   "paths": [
+    "/examples/servlets/",
+    "/examples/jsp/"
+   ],
+   "title": "Tomcat example applications are installed",
+   "severity": "medium",
+   "class": "misconfig.default_page",
+   "body": [
+    "Servlets Examples|JSP Samples|Apache Tomcat Examples"
+   ],
+   "product": "tomcat"
+  },
+  {
+   "id": "jboss-jmx-console",
+   "paths": [
+    "/jmx-console/",
+    "/jmx-console/HtmlAdaptor"
+   ],
+   "title": "JBoss JMX console is open",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "JBoss JMX Management Console|JMX Agent View"
+   ],
+   "product": "jboss"
+  },
+  {
+   "id": "jboss-jmx-login",
+   "paths": [
+    "/jmx-console/",
+    "/web-console/"
+   ],
+   "title": "JBoss console is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "status": [
+    401
+   ],
+   "headers": [
+    "(?mi)^www-authenticate:.*JBoss"
+   ],
+   "product": "jboss"
+  },
+  {
+   "id": "jboss-invoker",
+   "paths": [
+    "/invoker/JMXInvokerServlet",
+    "/invoker/EJBInvokerServlet",
+    "/invoker/readonly"
+   ],
+   "title": "JBoss remote invoker accepts serialized Java objects",
+   "severity": "critical",
+   "class": "deserialization.exposed_endpoint",
+   "status": [
+    200,
+    500
+   ],
+   "headers": [
+    "(?mi)^content-type: application/x-java-serialized-object"
+   ],
+   "cwe": "CWE-502",
+   "product": "jboss",
+   "tags": [
+    "cve-2015-7501",
+    "cve-2017-12149"
+   ]
+  },
+  {
+   "id": "wildfly-console",
+   "paths": [
+    "/console",
+    "/management"
+   ],
+   "title": "WildFly / JBoss EAP management is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "status": [
+    200,
+    301,
+    302,
+    401
+   ],
+   "any": [
+    "(?i)HAL Management Console|JBoss EAP Management|WildFly Management"
+   ],
+   "headers_any": [
+    "(?mi)^www-authenticate:.*(?:ManagementRealm)"
+   ],
+   "product": "jboss"
+  },
+  {
+   "id": "wildfly-default",
+   "paths": [
+    "/"
+   ],
+   "title": "WildFly default page: server is not configured",
+   "severity": "low",
+   "class": "misconfig.default_page",
+   "body": [
+    "<title>Welcome to (?:WildFly|JBoss)"
+   ],
+   "product": "jboss"
+  },
+  {
+   "id": "weblogic-console",
+   "paths": [
+    "/console/login/LoginForm.jsp",
+    "/console/"
+   ],
+   "title": "WebLogic administration console is reachable",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "WebLogic Server Administration Console|Oracle WebLogic Server"
+   ],
+   "product": "weblogic",
+   "version": "WebLogic Server Version: ([\\d.]+)"
+  },
+  {
+   "id": "weblogic-async",
+   "paths": [
+    "/_async/AsyncResponseService"
+   ],
+   "title": "WebLogic async service is installed (CVE-2019-2725 surface)",
+   "severity": "high",
+   "class": "deserialization.exposed_endpoint",
+   "body": [
+    "AsyncResponseService home page|Welcome to the \\{http://www\\.bea\\.com"
+   ],
+   "tags": [
+    "cve-2019-2725"
+   ],
+   "cwe": "CWE-502",
+   "product": "weblogic"
+  },
+  {
+   "id": "weblogic-wls-wsat",
+   "paths": [
+    "/wls-wsat/CoordinatorPortType"
+   ],
+   "title": "WebLogic wls-wsat service is installed (CVE-2017-10271 surface)",
+   "severity": "high",
+   "class": "deserialization.exposed_endpoint",
+   "body": [
+    "CoordinatorPortType.*wsdl|Web Services.*CoordinatorPortType"
+   ],
+   "tags": [
+    "cve-2017-10271"
+   ],
+   "cwe": "CWE-502",
+   "product": "weblogic"
+  },
+  {
+   "id": "weblogic-uddi",
+   "paths": [
+    "/uddiexplorer/SearchPublicRegistries.jsp"
+   ],
+   "title": "WebLogic UDDI explorer is public (SSRF, CVE-2014-4210)",
+   "severity": "high",
+   "class": "component.known_vulnerability",
+   "body": [
+    "Search public registries"
+   ],
+   "tags": [
+    "cve-2014-4210"
+   ],
+   "cwe": "CWE-918",
+   "product": "weblogic"
+  },
+  {
+   "id": "websphere-console",
+   "paths": [
+    "/ibm/console/logon.jsp",
+    "/admin/logon.jsp"
+   ],
+   "title": "WebSphere administration console is reachable",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "WebSphere Integrated Solutions Console|Integrated Solutions Console"
+   ],
+   "product": "websphere"
+  },
+  {
+   "id": "websphere-snoop",
+   "paths": [
+    "/snoop"
+   ],
+   "title": "WebSphere snoop servlet is public",
+   "severity": "medium",
+   "class": "exposure.framework_debug",
+   "body": [
+    "Snoop Servlet - Request/Client Information"
+   ],
+   "product": "websphere"
+  },
+  {
+   "id": "glassfish-admin",
+   "paths": [
+    "/common/index.jsf",
+    "/login.jsf"
+   ],
+   "title": "GlassFish / Payara administration is reachable",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "(?:GlassFish|Payara)[\\w ]*(?:Administration|Server|Console)"
+   ],
+   "product": "glassfish"
+  },
+  {
+   "id": "glassfish-traversal",
+   "paths": [
+    "/theme/META-INF/%c0%ae%c0%ae/%c0%ae%c0%ae/%c0%ae%c0%ae/%c0%ae%c0%ae/%c0%ae%c0%ae/%c0%ae%c0%ae/%c0%ae%c0%ae/%c0%ae%c0%ae/%c0%ae%c0%ae/%c0%ae%c0%ae/etc/passwd"
+   ],
+   "title": "GlassFish path traversal (CVE-2017-1000028)",
+   "severity": "high",
+   "class": "component.known_vulnerability",
+   "body": [
+    "root:[^:]*:0:0:"
+   ],
+   "risk": "active",
+   "tags": [
+    "cve-2017-1000028"
+   ],
+   "cwe": "CWE-22",
+   "product": "glassfish"
+  },
+  {
+   "id": "jetty-inf-leak",
+   "paths": [
+    "/%2e/WEB-INF/web.xml",
+    "/%u002e/WEB-INF/web.xml",
+    "/.%00/WEB-INF/web.xml",
+    "/static?/%2557EB-INF/web.xml"
+   ],
+   "title": "Jetty gives away WEB-INF files (CVE-2021-28164 / CVE-2021-34429)",
+   "severity": "high",
+   "class": "component.known_vulnerability",
+   "body": [
+    "<web-app[\\s>]"
+   ],
+   "risk": "active",
+   "tags": [
+    "cve-2021-28164",
+    "cve-2021-34429"
+   ],
+   "cwe": "CWE-200",
+   "product": "jetty"
+  },
+  {
+   "id": "web-inf",
+   "paths": [
+    "/WEB-INF/web.xml",
+    "/WEB-INF/applicationContext.xml",
+    "/META-INF/context.xml"
+   ],
+   "title": "Java deployment files are public",
+   "severity": "high",
+   "class": "exposure.sensitive_file",
+   "body": [
+    "<web-app[\\s>]|<beans[\\s>]|<Context[\\s>]"
+   ],
+   "cwe": "CWE-538"
+  },
+  {
+   "id": "coldfusion-admin",
+   "paths": [
+    "/CFIDE/administrator/index.cfm"
+   ],
+   "title": "ColdFusion administrator is reachable",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "ColdFusion Administrator Login|<title>ColdFusion Administrator"
+   ],
+   "product": "coldfusion"
+  },
+  {
+   "id": "axis2-admin",
+   "paths": [
+    "/axis2/axis2-admin/",
+    "/axis2-admin/"
+   ],
+   "title": "Axis2 administration is reachable",
+   "severity": "medium",
+   "class": "exposure.admin_console",
+   "body": [
+    "Axis2 (?:::)? ?Administration"
+   ],
+   "product": "axis2"
+  },
+  {
+   "id": "axis2-services",
+   "paths": [
+    "/axis2/services/listServices",
+    "/axis/servlet/AxisServlet"
+   ],
+   "title": "List of SOAP services is public",
+   "severity": "low",
+   "class": "exposure.api_docs",
+   "body": [
+    "Available services|And now\\.\\.\\. Some Services"
+   ],
+   "product": "axis2"
+  },
+  {
+   "id": "spring-actuator-more",
+   "paths": [
+    "/actuator/configprops",
+    "/actuator/beans",
+    "/actuator/threaddump",
+    "/actuator/httpexchanges",
+    "/actuator/httptrace",
+    "/actuator/loggers",
+    "/actuator/sessions",
+    "/env",
+    "/trace",
+    "/dump",
+    "/configprops",
+    "/manage/env",
+    "/management/env"
+   ],
+   "title": "Spring Boot internal data is public",
+   "severity": "high",
+   "class": "exposure.framework_debug",
+   "body": [
+    "\"(?:contexts|threads|exchanges|traces|levels|propertySources|threadName)\"\\s*:"
+   ],
+   "product": "spring-boot"
+  },
+  {
+   "id": "spring-heapdump",
+   "paths": [
+    "/actuator/heapdump",
+    "/heapdump",
+    "/manage/heapdump"
+   ],
+   "title": "Spring Boot memory dump can be downloaded",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\\AJAVA PROFILE 1\\."
+   ],
+   "req_headers": {
+    "Range": "bytes=0-255"
+   },
+   "status": [
+    200,
+    206
+   ],
+   "product": "spring-boot"
+  },
+  {
+   "id": "spring-gateway",
+   "paths": [
+    "/actuator/gateway/routes"
+   ],
+   "title": "Spring Cloud Gateway control is public (CVE-2022-22947 surface)",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"route_id\"|\"predicate\"\\s*:"
+   ],
+   "tags": [
+    "cve-2022-22947"
+   ],
+   "product": "spring-boot"
+  },
+  {
+   "id": "jolokia-list",
+   "paths": [
+    "/jolokia/list",
+    "/actuator/jolokia/list",
+    "/api/jolokia/list"
+   ],
+   "title": "Jolokia lets anyone read Java management data",
+   "severity": "high",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "\"java\\.lang\"\\s*:.*\"type="
+   ],
+   "product": "jolokia"
+  },
+  {
+   "id": "h2-console",
+   "paths": [
+    "/h2-console/",
+    "/h2-console/login.jsp"
+   ],
+   "title": "H2 database console is public",
+   "severity": "critical",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>H2 Console</title>"
+   ],
+   "product": "h2"
+  },
+  {
+   "id": "dwr-debug",
+   "paths": [
+    "/dwr/index.html"
+   ],
+   "title": "DWR debug page is public",
+   "severity": "medium",
+   "class": "exposure.framework_debug",
+   "body": [
+    "DWR Test Index|Classes known to DWR"
+   ]
+  },
+  {
+   "id": "struts-showcase",
+   "paths": [
+    "/struts2-showcase/",
+    "/showcase.action"
+   ],
+   "title": "Struts showcase application is installed",
+   "severity": "medium",
+   "class": "misconfig.default_page",
+   "body": [
+    "Struts2? Showcase"
+   ],
+   "product": "struts"
+  },
+  {
+   "id": "laravel-telescope",
+   "paths": [
+    "/telescope/requests"
+   ],
+   "title": "Laravel Telescope is public",
+   "severity": "critical",
+   "class": "exposure.framework_debug",
+   "body": [
+    "<title>Telescope|Laravel Telescope|telescope-app"
+   ]
+  },
+  {
+   "id": "laravel-horizon",
+   "paths": [
+    "/horizon/api/stats"
+   ],
+   "title": "Laravel Horizon is public",
+   "severity": "high",
+   "class": "exposure.framework_debug",
+   "body": [
+    "\"jobsPerMinute\"\\s*:"
+   ]
+  },
+  {
+   "id": "symfony-profiler",
+   "paths": [
+    "/_profiler/empty/search/results",
+    "/app_dev.php/_profiler/empty/search/results",
+    "/_profiler/phpinfo"
+   ],
+   "title": "Symfony profiler is public",
+   "severity": "high",
+   "class": "exposure.framework_debug",
+   "body": [
+    "Symfony Profiler|<title>Symfony Profiler|sf-profiler"
+   ]
+  },
+  {
+   "id": "django-admin",
+   "paths": [
+    "/admin/login/",
+    "/django-admin/login/"
+   ],
+   "title": "Django administration login is public",
+   "severity": "info",
+   "class": "exposure.admin_console",
+   "body": [
+    "Django administration|django-admin|Django site admin"
+   ],
+   "product": "django"
+  },
+  {
+   "id": "werkzeug-console",
+   "paths": [
+    "/console"
+   ],
+   "title": "Werkzeug debug console is public",
+   "severity": "critical",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "Interactive Console.*(?:EVALEX|Werkzeug)|EVALEX = true"
+   ],
+   "cwe": "CWE-489",
+   "product": "werkzeug"
+  },
+  {
+   "id": "flask-debug-toolbar",
+   "paths": [
+    "/_debug_toolbar/static/css/toolbar.css"
+   ],
+   "title": "Flask debug toolbar is installed",
+   "severity": "medium",
+   "class": "exposure.framework_debug",
+   "body": [
+    "flDebug"
+   ]
+  },
+  {
+   "id": "express-status",
+   "paths": [
+    "/status",
+    "/express-status"
+   ],
+   "title": "Express status monitor is public",
+   "severity": "low",
+   "class": "exposure.framework_debug",
+   "body": [
+    "<title>Express Status</title>"
+   ]
+  },
+  {
+   "id": "aspnet-hangfire",
+   "paths": [
+    "/hangfire"
+   ],
+   "title": "Hangfire dashboard is public",
+   "severity": "high",
+   "class": "exposure.admin_console",
+   "body": [
+    "<title>[^<]*Hangfire"
+   ],
+   "product": "hangfire"
+  },
+  {
+   "id": "aspnet-blazor",
+   "paths": [
+    "/appsettings.json"
+   ],
+   "title": "ASP.NET settings file is public",
+   "severity": "critical",
+   "class": "exposure.sensitive_file",
+   "body": [
+    "\"(?:ConnectionStrings|Logging|AllowedHosts)\"\\s*:"
+   ],
+   "cwe": "CWE-538",
+   "mask": true
+  },
+  {
+   "id": "telerik-rau",
+   "paths": [
+    "/Telerik.Web.UI.WebResource.axd?type=rau"
+   ],
+   "title": "Telerik upload handler is active (CVE-2017-11317, CVE-2019-18935 surface)",
+   "severity": "high",
+   "class": "deserialization.exposed_endpoint",
+   "body": [
+    "RadAsyncUpload handler is registered succesfully"
+   ],
+   "tags": [
+    "cve-2017-11317",
+    "cve-2019-18935"
+   ],
+   "cwe": "CWE-502",
+   "product": "telerik"
+  },
+  {
+   "id": "sharepoint-api",
+   "paths": [
+    "/_api/web/lists",
+    "/_vti_bin/lists.asmx",
+    "/_layouts/15/viewlsts.aspx"
+   ],
+   "title": "SharePoint content list is open to anonymous visitors",
+   "severity": "medium",
+   "class": "exposure.unauthenticated_service",
+   "body": [
+    "<d:Title>|ListWebServices|All Site Content</title>|Site Contents</title>"
+   ],
+   "product": "sharepoint"
+  },
+  {
+   "id": "sharepoint-version",
+   "paths": [
+    "/_vti_pvt/service.cnf"
+   ],
+   "title": "SharePoint service file is public",
+   "severity": "info",
+   "class": "misconfig.server_banner",
+   "body": [
+    "vti_extenderversion"
+   ],
+   "product": "sharepoint",
+   "version": "vti_extenderversion:SR\\|([\\d.]+)"
+  },
+  {
+   "id": "elmah-extra",
+   "paths": [
+    "/elmah",
+    "/admin/elmah.axd",
+    "/errorlog.axd"
+   ],
+   "title": "ELMAH error log is public",
+   "severity": "high",
+   "class": "exposure.framework_debug",
+   "body": [
+    "Error Log for|Powered by <a[^>]*>ELMAH"
+   ]
+  }
+ ]
+}

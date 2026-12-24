@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import time
+import re
+import statistics
 
 from ..models import Finding
 from .base import Check, ScanContext, register
@@ -44,9 +45,8 @@ class AuthCheck(Check):
             body = dict(base)
             body[username_key] = user
             body[password_key] = wrong_pw
-            started = time.monotonic()
             resp = ctx.client.post_json(url, body)
-            return resp, (time.monotonic() - started) * 1000
+            return resp, resp.elapsed_ms
 
         valid_resp, valid_ms = attempt(valid_user)
         invalid_resp, invalid_ms = attempt(invalid_user)
@@ -59,11 +59,18 @@ class AuthCheck(Check):
             body = resp.body
             if resp.json is not None:
                 body = str(resp.json)
-            return body.replace(valid_user, "<user>").replace(invalid_user, "<user>")
+            body = body.replace(valid_user, "<user>").replace(invalid_user, "<user>")
+            return re.sub(r"\d+|(?:[0-9a-f]{8,})", "#", body)  # counters, times and request ids
 
         norm_valid, norm_invalid = normalize(valid_resp), normalize(invalid_resp)
         messages_differ = (valid_resp.status != invalid_resp.status) or (norm_valid != norm_invalid)
-        timing_diff = abs(valid_ms - invalid_ms) > 400
+        timing_diff = False
+        if not messages_differ and abs(valid_ms - invalid_ms) > 80:
+            # One slow answer proves nothing: compare the middle of four more tries for each name.
+            valid_times = [valid_ms] + [attempt(valid_user)[1] for _ in range(4)]
+            invalid_times = [invalid_ms] + [attempt(invalid_user)[1] for _ in range(4)]
+            valid_ms, invalid_ms = statistics.median(valid_times), statistics.median(invalid_times)
+            timing_diff = abs(valid_ms - invalid_ms) > 80 and (min(valid_times) > max(invalid_times) or min(invalid_times) > max(valid_times))
         if not messages_differ and not timing_diff:
             return []
         how = []
@@ -98,6 +105,8 @@ class AuthCheck(Check):
 
     def _rate_limit(self, ctx: ScanContext) -> list[Finding]:
         out: list[Finding] = []
+        if not ctx.guard.allows("load"):
+            return out
         for item in ctx.recipe.get("rate_limit", []) or []:
             url = _full_url(ctx, item["url"])
             method = item.get("method", "GET").upper()
