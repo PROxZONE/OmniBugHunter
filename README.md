@@ -90,7 +90,7 @@ python3 -m ombh report --findings findings.json --format md --out report.md
 # 5. Autonomous LLM hunting + AI triage (needs a provider key)
 export OPENAI_API_KEY=...          # or ANTHROPIC_API_KEY / GEMINI_API_KEY / ...
 python3 -m ombh hunt --scope scope.json --recipe recipe.example.json --active \
-  --model openai:gpt-4o-mini,anthropic:claude-sonnet-4-5 \
+  --model openai:gpt-4o-mini,anthropic:claude-sonnet-5-6 \
   --max-steps 10 --max-cost 1.0 --out findings.json --report report.md
 ```
 
@@ -116,7 +116,7 @@ All launchers forward arguments unchanged to `python -m ombh` and work from any 
 Set any provider key in the environment (or Vault) and it is picked up automatically, or name a chain explicitly with `--model`:
 
 ```bash
---model anthropic:claude-sonnet-4-5,openai:gpt-4o-mini
+--model anthropic:claude-sonnet-5-6,openai:gpt-4o-mini
 --model openai:gpt-4o-mini --max-cost 0.5 --max-tokens 2048
 --model ollama:llama3.1                                  # local, no key
 --model litellm:openrouter/anthropic/claude-3.5-sonnet   # anything LiteLLM supports
@@ -125,7 +125,7 @@ Set any provider key in the environment (or Vault) and it is picked up automatic
 | Provider | Env key | Default model | Protocol |
 |---|---|---|---|
 | `openai` | `OPENAI_API_KEY` (+ `OPENAI_BASE_URL` for compatible gateways) | `gpt-4o-mini` | Chat Completions |
-| `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-4-5` | Messages API |
+| `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-5-6` | Messages API |
 | `gemini` | `GEMINI_API_KEY` / `GOOGLE_API_KEY` | `gemini-2.0-flash` | generateContent |
 | `openrouter` | `OPENROUTER_API_KEY` | `openrouter/auto` | OpenAI-compatible |
 | `groq` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` | OpenAI-compatible |

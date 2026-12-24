@@ -98,7 +98,7 @@ def cmd_providers(_args) -> int:
     for p in list_providers():
         env = ", ".join(p["env_keys"]) or "no key needed (local)"
         print(f"{p['provider']:12} {'yes' if p['available'] else 'no':10} {p['default_model']:42} {env}")
-    print("\nModel syntax: provider:model (e.g. openai:gpt-4o-mini, anthropic:claude-sonnet-4-5, ollama:llama3.1, litellm:openrouter/auto)")
+    print("\nModel syntax: provider:model (e.g. openai:gpt-4o-mini, anthropic:claude-sonnet-5-6, ollama:llama3.1, litellm:openrouter/auto)")
     return 0
 
 
@@ -158,7 +158,7 @@ def cmd_hunt(args) -> int:
         print(f"\n[agent approval] {risk} tool '{name}': {json.dumps(tool_args, ensure_ascii=False)[:500]}")
         return input("Allow this action? [y/N] ").strip().lower() in ("y", "yes")
 
-    playbooks = [p.strip() for p in args.playbooks.split(",") if p.strip()]
+    playbooks = _names(args.playbooks) or None
     agent = HunterAgent(
         router,
         result.ctx,
@@ -711,14 +711,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("hunt", help="scan + autonomous LLM agent loop + AI triage")
     add_scan_args(p)
-    p.add_argument("--model", default="", help="comma separated fallback chain, e.g. openai:gpt-4o-mini,anthropic:claude-sonnet-4-5")
+    p.add_argument("--model", default="", help="comma separated fallback chain, e.g. openai:gpt-4o-mini,anthropic:claude-sonnet-5-6")
     p.add_argument("--max-steps", type=int, default=10)
     p.add_argument("--max-cost", type=float, default=1.0, help="max USD to spend on model calls")
     p.add_argument("--max-tokens", type=int, default=2048, help="max output tokens per model call")
     p.add_argument("--yes-active", action="store_true", help="auto-approve active agent tools (run_check, mutating http_probe)")
     p.add_argument("--no-triage", action="store_true", help="skip AI triage of findings")
     p.add_argument("--objective", default="", help="custom hunting objective for the agent")
-    p.add_argument("--playbooks", default="business-logic,authz,injection,auth", help="comma separated playbooks")
+    p.add_argument("--playbooks", default="", help="comma separated playbooks (default: all that fit the target)")
     p.set_defaults(func=cmd_hunt)
 
     p = sub.add_parser("triage", help="AI triage of an existing findings JSON")

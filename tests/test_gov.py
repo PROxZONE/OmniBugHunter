@@ -6,6 +6,7 @@ import unittest
 from ombh.gov.policy import GOV_MAX_REQUESTS, GOV_MAX_RPS, GOV_MAX_WORKERS, effective_limits, is_government_host
 from ombh.gov.programs import find_program, how_checked, load_programs, search_programs
 from ombh.gov.templates import own_system_scope, program_scope
+from ombh.scanner.engine import run_scan
 from ombh.scope import ScopePolicy, ScopeViolation
 
 VDP = {"type": "vdp", "policy_url": "https://agency.example.gov/vdp", "testing": "active", "automated_tools_allowed": True}
@@ -54,6 +55,11 @@ class GateTests(unittest.TestCase):
     def test_intrusive_needs_contract_or_ownership(self):
         with self.assertRaises(ScopeViolation):
             effective_limits(policy(program={**VDP, "testing": "intrusive"}))
+
+    def test_a_scan_cannot_go_beyond_the_permission(self):
+        for program, options in (({**VDP, "testing": "passive"}, {"active": True}), (VDP, {"active": True, "intrusive": True})):
+            with self.subTest(options), self.assertRaises(ScopeViolation):
+                run_scan(policy(program=program), **options)
 
     def test_owner_gets_full_depth(self):
         owner = {"type": "owner", "reference": "Asset 4711, approved 2026-12-01", "testing": "intrusive"}

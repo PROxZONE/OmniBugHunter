@@ -231,6 +231,34 @@ class AgentLoopTests(unittest.TestCase):
         self.assertIn("unknown payload category", bad_cat["error"])
         self.assertIn("ssti.go", bad_cat["error"])
 
+    def test_agent_has_no_more_rights_than_a_scan(self):
+        ctx = self._make_ctx()
+        program = {"type": "vdp", "government": True, "policy_url": "https://agency.example/vdp", "automated_tools_allowed": True}
+        for level, blocked in (("active", ["services", "bola_write"]), ("passive", ["services", "bola_write", "sqli"])):
+            policy = ScopePolicy(engagement="g", targets=[self.base], authorized=True, authorization_note="x", allow_local=True, program={**program, "testing": level})
+            ctx.guard = ScopeGuard(policy)
+            reg = ToolRegistry(ctx, FindingsStore(None))
+            offered = {c["name"] for c in reg.execute("list_checks", {})["checks"]}
+            self.assertIn("headers", offered)
+            self.assertFalse(offered & set(blocked))
+            for row in reg.execute("run_checks", {"checks": blocked}, approval_fn=lambda *a: True)["results"]:
+                self.assertIn("error", row)
+        result = reg.execute("http_probe", {"method": "POST", "url": self.base + "/api/login"}, approval_fn=lambda *a: True)
+        self.assertIn("reading only", result["error"])
+
+    def test_government_playbook_is_loaded_for_government_targets(self):
+        from ombh.ai.agent import HunterAgent
+
+        class Router:
+            chain = [("x", "y")]
+
+        ctx = self._make_ctx()
+        self.assertNotIn("government", HunterAgent(Router(), ctx, FindingsStore(None)).playbooks)
+        ctx.guard = ScopeGuard(ScopePolicy(engagement="g", targets=[self.base], authorized=True, authorization_note="x", allow_local=True, program={"type": "owner", "reference": "asset 1", "government": True}))
+        agent = HunterAgent(Router(), ctx, FindingsStore(None))
+        self.assertEqual(agent.playbooks[0], "government")
+        self.assertIn("Playbook: servers", agent._system_prompt())
+
     def test_run_checks_isolates_a_failing_check(self):
         ctx = self._make_ctx()
         reg = ToolRegistry(ctx, FindingsStore())

@@ -95,6 +95,8 @@ def run_scan(
         if name not in all_check_names():
             raise ValueError(f"unknown checks: {[name]}. Available: {all_check_names()}")
     guard = ScopeGuard(policy, active=active)
+    if active and not guard.allows("active"):
+        raise ScopeViolation("the permission named in the scope file covers reading only; run without --active")
     if intrusive and not guard.allows("intrusive"):
         raise ScopeViolation("intrusive checks are not covered by the permission named in the scope file")
     client = HttpClient(guard, retries=1)
