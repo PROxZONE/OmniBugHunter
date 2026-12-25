@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
+from . import branding
 from .http import HttpClient
 from .scope import ScopeGuard, ScopePolicy, ScopeViolation, TestingStopped
 
@@ -111,6 +112,7 @@ class LoadResult:
 
     def to_dict(self) -> dict[str, Any]:
         return {
+            **branding.JSON,
             "url": self.url,
             "method": self.method,
             "stopped_reason": self.stopped_reason,
@@ -123,6 +125,8 @@ class LoadResult:
     def to_markdown(self) -> str:
         lines = [
             f"# Capacity test of {self.url}",
+            "",
+            branding.MARKDOWN,
             "",
             f"Method: {self.method}. This test raises load in stages and stops when the server shows strain.",
             "",

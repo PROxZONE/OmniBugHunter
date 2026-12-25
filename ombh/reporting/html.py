@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
 
-from .. import __version__, compliance
+from .. import __version__, branding, compliance
 from ..models import SEVERITY_ORDER, Finding, redact_headers, redact_text
 from ..store import cluster_findings
 
@@ -25,6 +25,8 @@ _CSS = """
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:1080px;margin:0 auto;padding:32px 20px 64px}
 header{border-bottom:3px solid var(--accent);padding-bottom:18px;margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:12px;margin:0 0 20px}.brand svg{flex:none}.brand a{color:var(--ink);text-decoration:none;font-size:18px;font-weight:700;line-height:1.25}
+.brand span{display:block;color:var(--muted);font-size:13px}
 h1{font-size:26px;margin:0 0 4px;line-height:1.25}h2{font-size:19px;margin:36px 0 12px}h3{font-size:14px;margin:18px 0 6px}
 p{margin:6px 0}.muted{color:var(--muted)}a{color:var(--accent)}
 dl.meta{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:14px 0 0}dl.meta dt{color:var(--muted)}dl.meta dd{margin:0;overflow-wrap:anywhere}
@@ -115,6 +117,7 @@ def _finding(finding: Finding, number: int, note: str) -> str:
         f"<dt>Parameter</dt><dd>{_e(finding.parameter)}</dd>" if finding.parameter else "",
         f"<dt>Certainty</dt><dd>{_e(finding.confidence)}</dd>",
         f"<dt>Type</dt><dd>{_e(finding.bug_class)}</dd>",
+        f"<dt>Tested with</dt><dd>{branding.BRAND}</dd>",
         f"<dt>CVSS 3.1</dt><dd>{_e(finding.cvss_score)} {_e(finding.cvss_vector)}</dd>" if finding.cvss_vector else "",
         f"<dt>Note</dt><dd>{_e(note)}</dd>" if note else "",
         "</dl>",
@@ -180,7 +183,8 @@ def render_html(
     number = {f.id: i for i, f in enumerate(findings, 1)}
     first = [c.primary for c in clusters if c.primary.severity in ("critical", "high") or "known-exploited" in c.primary.tags][:10]
     body = [
-        f'<header><p class="muted">Security test report</p><h1>{_e(engagement)}</h1><dl class="meta">'
+        f'<header><div class="brand">{branding.LOGO}<div><a href="{branding.URL}" rel="noreferrer noopener">{branding.BRAND}</a>'
+        f'<span>Tested with version {__version__}</span></div></div><p class="muted">Security test report</p><h1>{_e(engagement)}</h1><dl class="meta">'
         + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in meta if v) + "</dl></header>",
         f'<section class="tiles">{tiles}</section>',
         f'<p class="muted">{len(findings)} findings with {len(clusters)} separate causes.</p>' if findings else "",
@@ -205,12 +209,12 @@ def render_html(
     coverage = _coverage(stats)
     if coverage:
         body.append("<h2>What was and was not tested</h2>" + coverage)
-    body.append(f"<footer>Created by OmniBugHunter {__version__}. Check every finding by hand before you act on it. This file can hold sensitive details; share it with care.</footer>")
+    body.append(f"<footer><strong>{branding.TESTED}</strong>, version {__version__}, {_link(branding.URL)}<br>Check every finding by hand before you act on it. This file can hold sensitive details; share it with care.</footer>")
     digest = base64.b64encode(hashlib.sha256(_JS.encode()).digest()).decode()
     policy = f"default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{digest}'; base-uri 'none'; form-action 'none'"
     return (
         '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        f'<meta http-equiv="Content-Security-Policy" content="{policy}"><meta name="referrer" content="no-referrer"><title>{_e(engagement)} security test report</title>'
+        f'<meta http-equiv="Content-Security-Policy" content="{policy}"><meta name="referrer" content="no-referrer"><title>{_e(engagement)} security test report | {branding.BRAND}</title>'
         f"<style>{_CSS}</style></head><body><main>{''.join(body)}</main><script>{_JS}</script></body></html>\n"
     )
 

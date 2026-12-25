@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Iterable
 from urllib.parse import urlparse
 
+from . import branding
 from .models import SEVERITY_ORDER, Finding
 
 _ID_SEGMENT_RE = re.compile(
@@ -150,6 +151,7 @@ class FindingsStore:
         clusters = cluster_findings(findings)
         payload = {
             "version": 1,
+            **branding.JSON,
             "count": len(self._findings),
             "summary": self.cluster_stats(),
             "clusters": [c.to_dict() for c in clusters],

@@ -566,7 +566,7 @@ def cmd_report(args) -> int:
             print(f"h1 format needs exactly one finding (file has {len(findings)})", file=sys.stderr)
             return 2
         content = render_hackerone(findings[0])
-        Path(args.out).write_text(content)
+        Path(args.out).write_text(content, encoding="utf-8")
         print(f"written: {args.out}")
         return 0
     extra = {}
