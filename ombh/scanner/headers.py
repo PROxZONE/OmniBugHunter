@@ -199,10 +199,9 @@ _SESSION_NAME = re.compile(r"sess|auth|token|sid\b|sid$|remember|jwt|login|ident
 
 # Plain CSRF double-submit cookies (XSRF-TOKEN, csrftoken, _csrf, csrf-token, ...)
 # are read by front-end JS on purpose, so they can't be HttpOnly; that's the
-# correct, standard pattern, not a missing-flag bug. Deliberately does not match
-# csrf_access(_token), which _SESSION_NAME lists separately (e.g. Flask-JWT's
-# CSRF-protection-for-JWT cookie) and which is meant to be a real session value.
-_CSRF_DOUBLE_SUBMIT_NAME = re.compile(r"(?:^|[-_])(?:xsrf|csrf)(?:[-_]token)?$", re.I)
+# correct, standard pattern, not a missing-flag bug. The name must end there, so
+# csrf_access(_token), which _SESSION_NAME lists on its own, is still checked.
+_CSRF_DOUBLE_SUBMIT_NAME = re.compile(r"(?:^|[-_])(?:xsrf|csrf)(?:[-_]?token)?$", re.I)
 
 
 @register

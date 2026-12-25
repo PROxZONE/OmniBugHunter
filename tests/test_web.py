@@ -3,7 +3,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from ombh.http import HttpClient
+from ombh.http import HttpClient, Response
 from ombh.scanner.base import DiscoveredEndpoint, DiscoveryResult, ScanContext, all_check_names, get_checks
 from ombh.scanner.headers import CookieFlagsCheck
 from ombh.scanner.web import (
@@ -161,6 +161,23 @@ class WebChecksTests(unittest.TestCase):
         # flags. Neither should be reported as missing anything.
         findings = CookieFlagsCheck().run(self.make_ctx(base_url=f"{self.base}/multi-cookie"))
         self.assertEqual(findings, [])
+
+    def test_cookie_flags_csrf_cookie_names(self):
+        resp = Response(url="https://app.example.test/", method="GET", status=200)
+        flags = {"secure": "", "samesite": "Lax"}
+        inspect = CookieFlagsCheck()._inspect
+        for name in ("XSRF-TOKEN", "csrftoken", "csrfToken", "_csrf", "csrf-token", "csrf_token", "_csrf_token"):
+            with self.subTest(name=name):
+                self.assertIsNone(inspect(resp, name, flags))
+                # Only HttpOnly is waived: a missing Secure flag is still reported.
+                finding = inspect(resp, name, {"samesite": "Lax"})
+                self.assertIsNotNone(finding)
+                self.assertIn("missing flags: Secure", finding.title)
+        for name in ("session_token", "auth_token", "csrftoken_session", "csrf_access_token"):
+            with self.subTest(name=name):
+                finding = inspect(resp, name, flags)
+                self.assertIsNotNone(finding)
+                self.assertIn("HttpOnly", finding.title)
 
     def test_path_traversal_detects_passwd_disclosure(self):
         discovery = DiscoveryResult(endpoints=[DiscoveredEndpoint("GET", f"{self.base}/download", params=["file"])])
