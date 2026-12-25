@@ -383,10 +383,17 @@ class ScopeGuard:
 
     # --- rate limit / budget -----------------------------------------------
 
-    def acquire(self) -> None:
+    def ensure_open(self) -> None:
+        """Raise if the test has been stopped or is outside the agreed window. No rate limit, no budget.
+
+        Used by load testing, which keeps its own ceilings instead of the scanner's small per-request budget.
+        """
         reason = self._stopped or self._outside_window()
         if reason:
             raise TestingStopped(reason)
+
+    def acquire(self) -> None:
+        self.ensure_open()
         while True:
             with self._lock:
                 if self._requests_made >= self.limits.max_requests:

@@ -163,6 +163,7 @@ class HttpClient:
         identity: str | None = None,
         follow_redirects: bool = False,
         max_redirects: int = 3,
+        throttle: bool = True,
     ) -> Response:
         if params:
             visible_url = url + ("&" if "?" in url else "?") + urlencode(params, quote_via=quote)
@@ -194,7 +195,7 @@ class HttpClient:
             existing = next((hdrs.pop(k) for k in list(hdrs) if k.lower() == "cookie"), "")
             hdrs["Cookie"] = f"{existing}; {pairs}" if existing else pairs
 
-        resp = self._send(method, visible_url, hdrs, body_bytes, timeout)
+        resp = self._send(method, visible_url, hdrs, body_bytes, timeout, throttle=throttle)
         hops = 0
         while (
             follow_redirects
@@ -219,6 +220,7 @@ class HttpClient:
         headers: dict[str, str],
         body: bytes | None,
         timeout: float | None,
+        throttle: bool = True,
     ) -> Response:
         timeout = timeout or self.guard.policy.timeout
         verb = method.upper()
@@ -226,7 +228,10 @@ class HttpClient:
         last_error = ""
         elapsed = 0.0
         for attempt in range(self.retries + 1):
-            self.guard.acquire()
+            if throttle:
+                self.guard.acquire()
+            else:
+                self.guard.ensure_open()  # load testing: keep the stop/window gate, skip the rate limit and budget
             # Timed per attempt and after the rate limiter, so waiting for a slot never looks like a slow server.
             started = time.monotonic()
             try:

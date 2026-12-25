@@ -89,7 +89,7 @@ One HTML file that works offline, on a phone and in print. Also available: Markd
 
 | Topic | Examples |
 |---|---|
-| **Injection** | SQL, NoSQL, OS commands, code, templates, XSS (reflected, stored, DOM), path traversal, XXE, XPath, LDAP, XSLT, SSI/ESI, Log4Shell, AI chat prompts |
+| **Injection** | SQL (error, boolean-blind, UNION, time and out-of-band, across a dozen databases), NoSQL, OS commands, code, templates, XSS (reflected, stored, DOM), path traversal, XXE, XPath, LDAP, XSLT, SSI/ESI, Log4Shell, AI chat prompts |
 | **Access control** | One user reads or changes another user's data, hidden admin fields, missing login, ways around a 403 page |
 | **Login and tokens** | JWT (unsigned, guessable key, algorithm confusion), session fixation, user enumeration, password-reset poisoning, CSRF, WebSocket hijacking |
 | **APIs** | OpenAPI and GraphQL discovery, schema exposure, unlimited batches, JSONP, CORS |
@@ -103,7 +103,7 @@ The full list, with risk level and CWE, is in [docs/CHECKS.md](docs/CHECKS.md).
 
 ## For government agencies
 
-**Your own systems:** `ombh programs --scope owner` writes a scope file for a full test, including internal networks and app servers on other ports. It asks for the asset record or contract, and for a test window. `ombh diff` shows what changed since the last scan, and `ombh compliance` counts findings by OWASP Top 10:2025 and NIST SP 800-53 control.
+**Your own systems:** `ombh programs --scope owner` writes a scope file for a full test, including internal networks and app servers on other ports. It asks for the asset record or contract, and for a test window. `ombh diff` shows what changed since the last scan, and `ombh compliance` counts findings by OWASP Top 10:2025 and NIST SP 800-53 control. `ombh load` capacity-tests a system you own and stops the moment it shows strain ([details](docs/LOAD.md)).
 
 **Other people's systems:** a scan of a government address does not start until the scope file names the policy, contract or ownership that allows it. Under a public policy it runs at two requests per second at most and stops when it reaches personal data.
 
@@ -158,6 +158,7 @@ If you hunt with Claude Code and want written know-how from past reports, theirs
 | [SERVERS.md](docs/SERVERS.md) | Web servers, app servers, open services, TLS, templates |
 | [CONFIGURATION.md](docs/CONFIGURATION.md) | Scope file and recipe file |
 | [CLI.md](docs/CLI.md) | All commands, history and comparison, launchers |
+| [LOAD.md](docs/LOAD.md) | Capacity / load testing your own systems (not a DoS tool) |
 | [AI.md](docs/AI.md) | Providers, agent, approvals, playbooks, skills |
 | [BENCHMARKS.md](docs/BENCHMARKS.md) | Results, known gaps, how to repeat them, tests |
 | [RESOURCES.md](docs/RESOURCES.md), [skills.md](docs/skills.md) | Security resource lists, catalog of defensive skills |
