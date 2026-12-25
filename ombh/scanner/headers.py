@@ -197,6 +197,12 @@ def _is_deletion(value: str, attrs: dict[str, str]) -> bool:
 
 _SESSION_NAME = re.compile(r"sess|auth|token|sid\b|sid$|remember|jwt|login|identity|\.aspx|asp\.net|csrf_access", re.I)
 
+# Plain CSRF double-submit cookies (XSRF-TOKEN, csrftoken, _csrf, csrf-token, ...)
+# are read by front-end JS on purpose, so they can't be HttpOnly; that's the
+# correct, standard pattern, not a missing-flag bug. The name must end there, so
+# csrf_access(_token), which _SESSION_NAME lists on its own, is still checked.
+_CSRF_DOUBLE_SUBMIT_NAME = re.compile(r"(?:^|[-_])(?:xsrf|csrf)(?:[-_]?token)?$", re.I)
+
 
 @register
 class CookieFlagsCheck(Check):
@@ -226,13 +232,14 @@ class CookieFlagsCheck(Check):
 
     def _inspect(self, resp: Response, name: str, attrs: dict[str, str]) -> Finding | None:
         session = _SESSION_NAME.search(name) is not None
+        is_csrf_double_submit = _CSRF_DOUBLE_SUBMIT_NAME.search(name) is not None
         https = resp.url.startswith("https://")
         same_site = attrs.get("samesite", "").lower()
         missing, cwe = [], ""
         if https and "secure" not in attrs:
             missing.append("Secure")
             cwe = "CWE-614"
-        if "httponly" not in attrs and session:
+        if "httponly" not in attrs and session and not is_csrf_double_submit:
             missing.append("HttpOnly")
             cwe = cwe or "CWE-1004"
         if "samesite" not in attrs or (same_site == "none" and "secure" not in attrs):

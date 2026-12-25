@@ -3,8 +3,9 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from ombh.http import HttpClient
+from ombh.http import HttpClient, Response
 from ombh.scanner.base import DiscoveredEndpoint, DiscoveryResult, ScanContext, all_check_names, get_checks
+from ombh.scanner.headers import CookieFlagsCheck
 from ombh.scanner.web import (
     BackupFilesCheck,
     CrlfInjectionCheck,
@@ -69,6 +70,24 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(200, "[]", content_type="application/json")
         if path == "/backup.sql":
             return self._send(200, "CREATE TABLE users (id INT); INSERT INTO users VALUES (1);", content_type="application/octet-stream")
+        if path == "/multi-cookie":
+            # A CSRF double-submit cookie (no HttpOnly, by design) alongside a
+            # fully-flagged session cookie.
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            body = b"<html><body>home</body></html>"
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header(
+                "Set-Cookie",
+                "XSRF-TOKEN=abc123; expires=Fri, 25 Dec 2026 04:55:24 GMT; Max-Age=7200; path=/; secure; samesite=lax",
+            )
+            self.send_header(
+                "Set-Cookie",
+                "session=def456; expires=Fri, 25 Dec 2026 04:55:24 GMT; Max-Age=7200; path=/; secure; httponly; samesite=lax",
+            )
+            self.end_headers()
+            self.wfile.write(body)
+            return
         return self._send(404, "not found", content_type="text/plain")
 
     def do_POST(self):
@@ -93,7 +112,7 @@ class WebChecksTests(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
 
-    def make_ctx(self, recipe=None, discovery=None):
+    def make_ctx(self, recipe=None, discovery=None, base_url=None):
         policy = ScopePolicy(
             engagement="test",
             targets=[self.base],
@@ -106,7 +125,7 @@ class WebChecksTests(unittest.TestCase):
         guard = ScopeGuard(policy, active=True)
         client = HttpClient(guard, retries=0)
         return ScanContext(
-            base_url=self.base,
+            base_url=base_url or self.base,
             client=client,
             guard=guard,
             recipe=recipe or {},
@@ -133,6 +152,32 @@ class WebChecksTests(unittest.TestCase):
         finally:
             _Handler.trace_enabled = original
         self.assertEqual(findings, [])
+
+    def test_cookie_flags_quiet_for_csrf_token_and_secure_session(self):
+        # Regression: XSRF-TOKEN is a CSRF double-submit cookie, read by
+        # front-end JS on purpose, so it is correctly NOT HttpOnly even though
+        # its name matches the generic "token" session pattern; it still needs
+        # Secure+SameSite, both present here. The session cookie has all three
+        # flags. Neither should be reported as missing anything.
+        findings = CookieFlagsCheck().run(self.make_ctx(base_url=f"{self.base}/multi-cookie"))
+        self.assertEqual(findings, [])
+
+    def test_cookie_flags_csrf_cookie_names(self):
+        resp = Response(url="https://app.example.test/", method="GET", status=200)
+        flags = {"secure": "", "samesite": "Lax"}
+        inspect = CookieFlagsCheck()._inspect
+        for name in ("XSRF-TOKEN", "csrftoken", "csrfToken", "_csrf", "csrf-token", "csrf_token", "_csrf_token"):
+            with self.subTest(name=name):
+                self.assertIsNone(inspect(resp, name, flags))
+                # Only HttpOnly is waived: a missing Secure flag is still reported.
+                finding = inspect(resp, name, {"samesite": "Lax"})
+                self.assertIsNotNone(finding)
+                self.assertIn("missing flags: Secure", finding.title)
+        for name in ("session_token", "auth_token", "csrftoken_session", "csrf_access_token"):
+            with self.subTest(name=name):
+                finding = inspect(resp, name, flags)
+                self.assertIsNotNone(finding)
+                self.assertIn("HttpOnly", finding.title)
 
     def test_path_traversal_detects_passwd_disclosure(self):
         discovery = DiscoveryResult(endpoints=[DiscoveredEndpoint("GET", f"{self.base}/download", params=["file"])])
