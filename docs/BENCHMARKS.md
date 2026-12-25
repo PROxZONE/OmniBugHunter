@@ -1,6 +1,6 @@
 # Benchmarks and tests
 
-A scanner should be measured on apps that its authors did not write. These three are vulnerable on purpose and come with a list of their flaws. Results from 2026-12-24, on a machine with 4 processor cores.
+A scanner should be measured on apps that its authors did not write. These three are vulnerable on purpose and come with a list of their flaws. Results from 2026-12-25, on a machine with 4 processor cores.
 
 | App | What it is | Before | Now | False alarms now |
 |---|---|---|---|---|
@@ -27,7 +27,7 @@ A scanner should be measured on apps that its authors did not write. These three
 | XML external entities | 8 | 0 | 8 | 20 | 0 |
 | **All** | **264** | **30 (11%)** | **221 (84%)** | **452** | **0** |
 
-By the benchmark's own score (hit rate minus false-alarm rate, averaged over the categories) this is 87%, up from 17%. The scan took 200,564 requests and a little over 7 minutes.
+By the benchmark's own score (hit rate minus false-alarm rate, averaged over the categories) this is 87%, up from 17%. The scan took 217,344 requests and about 8 minutes.
 
 ### Read these numbers with care
 
@@ -115,7 +115,7 @@ With a provider key, add `--llm openai:gpt-4o-mini` to also run AI triage over e
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -t .    # 321 tests, about 4 minutes, no network or API keys needed
+python3 -m unittest discover -s tests -t .    # 323 tests, about 4 minutes, no network or API keys needed
 # or, with pytest:
 python3 -m pytest -q
 ```

@@ -33,7 +33,7 @@ ombh bugs matrix --csv plan.csv        # every class in every kind of system, as
 
 ### Corrected numbers
 
-Some lists on the internet give wrong CVE numbers. The catalogue uses the right ones: Cloudbleed and ChaosDB never got one, CVE-2017-5715 is Spectre, CVE-2021-41184 is jQuery UI, CVE-2021-29425 is Apache Commons IO (not NUMBER:JACK), CVE-2021-31886 is NUCLEUS:13 (not INFRA:HALT), and Pixnapping is CVE-2025-48561.
+Some lists on the internet give wrong CVE numbers. Every number in the catalogue was compared with the text in the NVD: Cloudbleed and ChaosDB never got one, CVE-2017-5715 is Spectre, CVE-2021-41184 is jQuery UI, CVE-2021-29425 is Apache Commons IO (not NUMBER:JACK), CVE-2021-31886 is NUCLEUS:13 (not INFRA:HALT), and Pixnapping is CVE-2025-48561.
 
 ## Hundreds of thousands of published bugs
 
@@ -43,8 +43,8 @@ The catalogue is for famous bugs. All others are published as advisories, and th
 ombh intel update --advisories          # PyPI, npm, Go, Maven, RubyGems, crates.io, Packagist, NuGet, GitHub Actions
 ombh intel update --advisories PyPI,npm # only these
 ombh intel update --system              # the packages of this Linux system, for "ombh host" (Ubuntu: 1 GB, Debian: 95 MB)
-ombh intel update --nvd 2023-2026       # servers and other products with a score of 9.0 or more
-ombh intel update --nvd 2026 --min-score 7
+ombh intel update --nvd 2002-2026       # servers and other products with a score of 9.0 or more
+ombh intel update --nvd 2025,2026 --min-score 7
 ```
 
 | Source | Content | Size on 2026-12-25 |
@@ -52,7 +52,7 @@ ombh intel update --nvd 2026 --min-score 7
 | Bundled with the program | Critical advisories of the GitHub Advisory Database | 4,389 advisories |
 | [OSV](https://osv.dev), nine package systems | GitHub, PyPA, Go and RustSec advisories, and known malicious packages | 295,347 records, most of them malicious npm packages |
 | OSV, Linux distributions | Debian, Ubuntu and Alpine, with the exact fixed package version | 61,461 for Debian 12, 39,826 for Ubuntu 24.04, 6,895 for Alpine 3.20 |
-| [NVD](https://nvd.nist.gov) | Products and versions for every CVE | You choose years and lowest score |
+| [NVD](https://nvd.nist.gov) | Products and versions for every CVE. You choose the years and the lowest score | 61,792 entries with a score of 9.0 or more in all years since 2002, 54 MB on disk |
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Bugs used in real attacks | Bundled, refreshed with `ombh intel update` |
 
 They are used in four places:

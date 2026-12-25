@@ -147,6 +147,41 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(data.db.execute("SELECT count(*), count(DISTINCT id) FROM bugs").fetchone(), (7, 7))
             self.assertEqual(data.db.execute("SELECT count(*) FROM affected").fetchone(), (7,))
 
+    def test_nvd_details(self):
+        def rows(*criteria, metrics=None, minimum=9.0, **limits):
+            entry = nvd_entry("CVE-2099-4444", 9.8, [{"vulnerable": True, "criteria": f"cpe:2.3:a:{c}", **limits} for c in criteria])
+            if metrics is not None:
+                entry["cve"]["metrics"] = {name: [{"cvssData": {"baseScore": score}} for score in scores] for name, scores in metrics.items()}
+            found = advisories.read_nvd(entry, minimum)
+            return found and [(r.package, r.versions) for r in found[1]]
+
+        rest = ":*" * 6
+        self.assertEqual(rows(f"acme:web:10.0.0:milestone1{rest}", f"acme:web:10.0.0:rc2{rest}"), [("acme:web", "|10.0.0-milestone1|"), ("acme:web", "|10.0.0-rc2|")])
+        self.assertEqual(rows(f"acme:ssh:9.8:p1{rest}"), [("acme:ssh", "|9.8|9.8p1|")])
+        self.assertEqual(rows(f"acme:web:*:*{rest}", f"acme:web:-:*{rest}"), [])  # no word about versions
+        self.assertEqual(rows(f"acme\\:x:we\\!b:1.0:*{rest}"), [("acme:x:we!b", "|1.0|")])
+        # The highest score of the newer kinds counts, the old kind only alone. Other entries in "metrics" are no scores.
+        one = f"acme:web:1.0:*{rest}"
+        self.assertTrue(rows(one, metrics={"cvssMetricV40": [8.7], "cvssMetricV31": [7.5, 9.8]}))
+        self.assertIsNone(rows(one, metrics={"cvssMetricV31": [7.5], "cvssMetricV2": [10.0]}))
+        self.assertTrue(rows(one, metrics={"cvssMetricV2": [10.0]}))
+        self.assertIsNone(rows(one, metrics={}))
+
+    def test_jenkins_has_two_version_lines(self):
+        entry = nvd_entry("CVE-2099-5555", 9.8, [
+            {"vulnerable": True, "criteria": "cpe:2.3:a:jenkins:jenkins:*:*:*:*:lts:*:*:*", "versionEndExcluding": "2.303.3"},
+            {"vulnerable": True, "criteria": "cpe:2.3:a:jenkins:jenkins:*:*:*:*:-:*:*:*", "versionEndExcluding": "2.319"},
+        ])
+
+        def download(url, target):
+            target.write_bytes(gzip.compress(json.dumps({"vulnerabilities": [entry]}).encode()))
+
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "a.sqlite3"
+            update((), [2099], file=file, download=download)
+            with Advisories(file) as data:
+                self.assertEqual([len(data.check("cpe", "jenkins:jenkins", v)) for v in ("2.303.2", "2.303.3", "2.314", "2.319")], [1, 0, 1, 0])
+
     def test_nvd(self):
         self.assertEqual(self._fill(years=[2099]), {"NVD 2099": 2})
         with Advisories() as data:

@@ -65,7 +65,7 @@ Templates that send attack traffic, guess passwords or need nuclei's own express
 ```bash
 ombh intel status            # date of the bundled data
 ombh intel update            # download the current CISA list and JavaScript library data
-ombh intel update --nvd 2023-2026   # all critical problems of server products, by version
+ombh intel update --nvd 2002-2026   # all critical problems of server products, by version
 ombh intel search tomcat
 ```
 

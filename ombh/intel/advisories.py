@@ -35,6 +35,7 @@ SEVERITIES = ("unknown", "low", "medium", "high", "critical")
 MAX_RECORD = 60_000_000
 MAX_AGE = 180  # days. A source without any newer entry is not looked after any more
 CPE = "cpe"  # ecosystem name of products from the NVD
+JENKINS_LTS = " (lts)"  # added to the product name
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS bugs (id TEXT PRIMARY KEY, aliases TEXT, title TEXT, severity TEXT, score REAL, cwe TEXT, source TEXT, published TEXT, malicious INTEGER);
 CREATE TABLE IF NOT EXISTS affected (ecosystem TEXT, package TEXT, bug TEXT, introduced TEXT, after TEXT, fixed TEXT, last TEXT, versions TEXT);
@@ -153,25 +154,29 @@ def read_nvd(entry: dict[str, Any], minimum: float) -> tuple[tuple, list[Row]] |
     if cve.get("vulnStatus") == "Rejected":
         return None
     metrics = cve.get("metrics") or {}
-    scores = [float(m["cvssData"]["baseScore"]) for name in ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2") for m in metrics.get(name, []) if (m.get("cvssData") or {}).get("baseScore") is not None]
-    score = scores[0] if scores else 0.0
+    # Several organisations may score one entry. The highest counts, and the old version 2 only when there is no other.
+    scores = [[float(m["cvssData"]["baseScore"]) for name in names for m in metrics.get(name, []) if (m.get("cvssData") or {}).get("baseScore") is not None] for names in (("cvssMetricV40", "cvssMetricV31", "cvssMetricV30"), ("cvssMetricV2",))]
+    score = max(scores[0] or scores[1] or [0.0])
     if score < minimum:
         return None
     rows = []
     for configuration in cve.get("configurations", []):
         for node in configuration.get("nodes", []):
             for match in node.get("cpeMatch", []):
-                parts = str(match.get("criteria", "")).split(":")
-                if not match.get("vulnerable") or len(parts) < 6:
+                parts = [p.replace("\\", "") for p in re.split(r"(?<!\\):", str(match.get("criteria", "")))]
+                if not match.get("vulnerable") or len(parts) < 7:
                     continue
-                version = parts[5].replace("\\", "")
-                row = Row(CPE, f"{parts[3]}:{parts[4]}".replace("\\", "").lower(), introduced=match.get("versionStartIncluding", ""), after=match.get("versionStartExcluding", ""), fixed=match.get("versionEndExcluding", ""), last=match.get("versionEndIncluding", ""))
+                version, part = parts[5], parts[6]
+                name = f"{parts[3]}:{parts[4]}".lower() + (JENKINS_LTS if parts[4] == "jenkins" and "lts" in parts[9:10] else "")
+                row = Row(CPE, name, introduced=match.get("versionStartIncluding", ""), after=match.get("versionStartExcluding", ""), fixed=match.get("versionEndExcluding", ""), last=match.get("versionEndIncluding", ""))
                 if not (row.introduced or row.after or row.fixed or row.last):
-                    if version in ("*", "-"):
-                        if version == "-":
-                            continue  # says nothing about versions
-                    else:
-                        row.versions = f"|{version}|"
+                    if version in ("*", "-", ""):
+                        continue  # says nothing about versions
+                    if re.match(r"(?:alpha|beta|rc|milestone|dev|preview|snapshot|candidate|pre)", part):
+                        version = f"{version}-{part}"  # the finished version is not meant
+                    elif re.fullmatch(r"p\d+", part):
+                        version = f"{version}|{version}{part}"
+                    row.versions = f"|{version}|"
                 rows.append(row)
     text = next((d["value"] for d in cve.get("descriptions", []) if d.get("lang") == "en"), "")
     name = cve.get("cisaVulnerabilityName") or ""
@@ -388,6 +393,8 @@ class Advisories:
         """Every published problem of this version, the same problem under two names only once, worst first."""
         found: dict[str, Hit] = {}
         bulletins: dict[str, set[str]] = {}
+        if ecosystem == CPE and name == "jenkins:jenkins" and version.count(".") == 2:
+            name += JENKINS_LTS  # 2.303.3 is newer than the weekly 2.314 in what it repairs
         for row, hit in self._rows(ecosystem, normal_name(ecosystem, name)):
             every = hit.malicious and not (row.introduced or row.fixed or row.last or row.versions)
             if not every and not _inside(row, version, ecosystem):

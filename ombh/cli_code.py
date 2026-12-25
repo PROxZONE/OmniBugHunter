@@ -252,7 +252,7 @@ def cmd_bugs(args) -> int:
                 source = f"{ecosystem} advisories {data.age(ecosystem)}"
             elif ecosystem == CPE:
                 years = sorted(s.removeprefix("NVD ") for s in data.sources if s.startswith("NVD "))
-                source = f"NVD, years {', '.join(years)}" if years else "no NVD data yet; get it with: ombh intel update --nvd 2023-2026"
+                source = f"NVD, {len(years)} year{'s' if len(years) != 1 else ''} from {years[0]} to {years[-1]}, {data.age('NVD ' + years[-1])}" if years else "no NVD data yet; get it with: ombh intel update --nvd 2002-2026"
             else:
                 source = "bundled critical advisories only; get all with: ombh intel update --advisories"
             print(f"\n{len(hits)} published problems ({source})")

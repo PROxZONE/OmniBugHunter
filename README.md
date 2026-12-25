@@ -22,7 +22,7 @@
 
 - **Finds real flaws.** 88 checks and 208 signatures: injection, access control, APIs, browser code, servers, open services, TLS, DNS and leaks.
 - **Front end and back end together.** `ombh scan --code` reads the source code too, and tests the addresses it finds there on the running site.
-- **Knows published bugs.** 104 famous bugs from Heartbleed to the XZ backdoor in a catalogue that says what finds them. One command downloads more than 295,000 advisories to compare your packages with, on your own computer.
+- **Knows published bugs.** 104 famous bugs from Heartbleed to the XZ backdoor in a catalogue that says what finds them. Two commands download more than 295,000 package advisories and all 61,000 critical entries of the National Vulnerability Database, and everything is compared on your own computer.
 - **Proves them.** The server must solve a random calculation, call back, or show one test account the data of another. No AI is needed for this.
 - **Built for public bodies too.** Agencies can test their own systems at full depth. Outside researchers get the rules of 39 official programs and gentle limits.
 - **Safe by design.** Scope, speed, budget and approvals are enforced in code, not in a prompt.
@@ -74,7 +74,7 @@ ombh scan --scope scope.json --active --html report.html       # the normal test
 **Test the front end, the back end and the machine:**
 
 ```bash
-ombh intel update --advisories                                 # once: all published package problems
+ombh intel update --advisories --nvd 2002-2026                 # once: published problems of packages and servers
 ombh scan --scope scope.json --active --code ./my-project --html report.html   # running site and source code
 ombh code ./my-project --html code.html                        # source code only, needs no running site
 ombh host --html host.html                                     # this Linux machine: packages, processor, settings
