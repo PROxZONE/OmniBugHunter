@@ -36,6 +36,11 @@ class AuthCheck(Check):
         url = _full_url(ctx, cfg["url"])
         base = dict(cfg.get("json") or {})
         valid_user = cfg.get("valid_username")
+        if not valid_user:
+            # Enumeration compares a known-valid account against an invalid one;
+            # without a valid_username there is nothing to compare, so skip
+            # (rather than crashing on body.replace(None, ...)).
+            return []
         invalid_user = cfg.get("invalid_username", "ombh-no-such-user-9f3a")
         wrong_pw = cfg.get("wrong_password", "ombh-wrong-password")
         password_key = cfg.get("password_field", "password")
