@@ -24,6 +24,7 @@ from .scanner.base import all_check_names
 from .scanner.engine import load_recipe, run_scan
 from .scope import ScopeGuard, ScopePolicy, ScopeViolation
 from .store import FindingsStore
+from .term import level, paint, shorten
 
 
 def _log(quiet: bool):
@@ -82,7 +83,7 @@ def _print_findings(findings) -> None:
         print("no findings")
         return
     for f in findings:
-        print(f"[{f.severity.upper():8}] {f.bug_class:40} {f.method} {f.url} param={f.parameter or '-'} ({f.confidence})")
+        print(f"{level(f.severity)} {f.bug_class:40} {f.method} {f.url} param={shorten(f.parameter or '-', 40)} {paint(f'({f.confidence})', 'good' if f.confidence == 'confirmed' else 'dim')}")
 
 
 def _print_coverage(stats) -> None:
@@ -127,7 +128,7 @@ def cmd_scan(args) -> int:
     try:
         result = run_scan(
             policy, recipe=recipe, active=args.active, check_names=checks, out_path=args.out, trace_dir=args.trace_dir, log=_log(args.quiet),
-            depth=args.depth, intrusive=args.intrusive, skip_checks=skip,
+            depth=args.depth, intrusive=args.intrusive, skip_checks=skip, append=args.append,
         )
     except ScopeViolation as exc:
         print(f"scope error: {exc}", file=sys.stderr)
@@ -154,7 +155,7 @@ def cmd_hunt(args) -> int:
     try:
         result = run_scan(
             policy, recipe=recipe, active=args.active, out_path=args.out, trace_dir=args.trace_dir, log=_log(args.quiet),
-            depth=args.depth, intrusive=args.intrusive and args.active, skip_checks=_names(args.skip),
+            depth=args.depth, intrusive=args.intrusive and args.active, skip_checks=_names(args.skip), append=args.append,
         )
     except ScopeViolation as exc:
         print(f"scope error: {exc}", file=sys.stderr)
@@ -722,6 +723,7 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--active", action="store_true", help="enable active probes (injection, tampering, IDOR, race, ...)")
         sp.add_argument("--checks", default="", help="comma separated check subset: " + ", ".join(all_check_names()))
         sp.add_argument("--out", default="findings.json", help="findings JSON output path")
+        sp.add_argument("--append", action="store_true", help="keep the findings that the --out file already has, for example of other checks or targets")
         sp.add_argument("--report", default="", help="write Markdown report to this path")
         sp.add_argument("--sarif", default="", help="write SARIF 2.1.0 output to this path")
         sp.add_argument("--trace-dir", default="", help="directory for JSONL traces (requests checks, prompts, tool calls)")

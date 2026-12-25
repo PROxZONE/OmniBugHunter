@@ -13,6 +13,7 @@ from .. import intel
 from ..intel.advisories import Advisories
 from ..http import Response
 from ..models import Finding
+from ..term import shorten
 from .analysis import token
 from .base import Check, ScanContext, register
 from .insertion import Point, PointCheck, send
@@ -96,7 +97,7 @@ class DomXssCheck(Check):
                 if key in findings:
                     continue
                 findings[key] = Finding(
-                    title=f"Possible DOM XSS: {source} reaches {statement[:60]}",
+                    title=f"Possible DOM XSS: {source} reaches {shorten(statement, 60)}",
                     bug_class=self.bug_class,
                     severity="medium",
                     url=url,

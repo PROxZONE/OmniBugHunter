@@ -52,6 +52,7 @@ ombh lab        --site shop|agency|arena [--safe] [--config DIR]
 | `--checks a,b` / `--skip a,b` | Only these checks / all but these |
 | `--code FOLDER` | Also read this source code, and test the addresses found in it on the running site ([CODE.md](CODE.md)) |
 | `--html report.html` | One-file HTML report that works offline |
+| `--append` | Keep the findings that the `--out` file already has. Without it the file only holds this scan |
 | `--no-history` | Do not save the scan in `~/.ombh/history.sqlite3` |
 
 ### History: what changed since last time?

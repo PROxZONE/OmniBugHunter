@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Front end and back end in one scan:** `ombh scan --code FOLDER` tests the addresses found in the source on the running site and puts both kinds of findings into one report.
 - **`ombh host`:** read-only check of the computer it runs on: missing security updates, processor flaws, container escape conditions, settings and files.
 - **21 new checks, now 88:** `tls_attacks`, `shellshock`, `struts_ognl`, `spring4shell`, `text4shell`, `smuggling`, `second_order_sqli`, `oauth`, `saml`, `mfa`, `predictable_session`, `padding_oracle`, `workflow`, `prototype_pollution`, `server_prototype_pollution`, `post_message`, `dom_clobbering`, `rag_injection`, `llm_output`, `dns_rebinding`, `request_filter`.
+- **New look of the README and the docs:** new banner, an animated scan, charts, pictures of the reports and of every main command in light and dark, and more badges.
+- **Colors in the terminal** for severity and certainty. Files and pipes get plain text, and `NO_COLOR` is respected.
 - **Third practice site** with the named bugs: `ombh lab --site arena`, with `--safe` for a fixed twin.
 - **Recipe file:** `oauth`, `saml`, `mfa`, `workflow`, `rag`, `internal`, `code_seeds`, `code_endpoints`, and `page` in `llm`.
 - **Branding on every report:** HTML, Markdown, JSON, SARIF, HackerOne, disclosure and load reports, and the saved findings file, now say "Tested with OmniBugHunter by PROxZONE". The HTML report has a logo at the top. The text lives in one file, `ombh/branding.py`.
@@ -60,6 +62,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- A scan no longer takes over the findings that an older `findings.json` in the same folder has. Bugs that were already fixed, or that belong to another site, showed up as open. Use `--append` to collect several scans in one file.
+- Long lines in the terminal end after a whole word, and counts read "1 file" instead of "1 files".
+- The README said that every finding has a CVSS score. Many have one, but not all.
 - UNION-based SQL injection is reported only when a misspelled `SELECT` makes the marker disappear. Before, a page that removed the quotes and repeated the rest was reported as proven. The OWASP Benchmark had 9 such false alarms outside its SQL category. The block page of a firewall no longer counts as an accepted query either.
 - Script text inside a redirect answer is no longer reported as XSS, because browsers never show that page.
 - A page that only refuses line breaks is not mistaken for unsafe deserialization.

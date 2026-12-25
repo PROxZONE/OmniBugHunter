@@ -86,7 +86,9 @@ def run_scan(
     depth: str = "normal",
     intrusive: bool = False,
     skip_checks: list[str] | None = None,
+    append: bool = False,
 ) -> ScanResult:
+    """Run the checks. ``out_path`` gets the findings of this scan only, or with ``append`` also the ones it already has."""
     started = time.monotonic()
     recipe = recipe or {}
     if depth not in DEPTHS:
@@ -113,7 +115,9 @@ def run_scan(
     )
     for note in [*policy.warnings, *guard.limits.notes]:
         log(f"note: {note}")
-    store = FindingsStore(out_path)
+    # Findings of an earlier scan must not look like open problems of this one.
+    store = FindingsStore(out_path if append else None)
+    store.path = Path(out_path) if out_path else None
     trace_file = None
     if trace_dir:
         tdir = Path(trace_dir)

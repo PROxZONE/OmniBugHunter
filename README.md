@@ -1,48 +1,130 @@
 <div align="center">
 
-![OmniBugHunter banner](assets/ombh-banner.png)
+![OmniBugHunter: finds security flaws and proves them, runs only with permission](assets/banner.jpg)
 
 # OmniBugHunter
 
 **Security testing for websites, APIs, servers, source code and Linux machines. It proves what it reports, and it only runs with permission.**
 
 [![CI](https://github.com/PROxZONE/OmniBugHunter/actions/workflows/ci.yml/badge.svg)](https://github.com/PROxZONE/OmniBugHunter/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
-[![Checks](https://img.shields.io/badge/checks-88-blueviolet.svg)](docs/CHECKS.md)
-[![Signatures](https://img.shields.io/badge/server%20signatures-208-ff69b4.svg)](docs/SERVERS.md)
-[![Providers](https://img.shields.io/badge/LLM%20providers-12-orange.svg)](docs/AI.md#providers)
-[![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
+[![Python 3.10 to 3.13](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-3776ab?logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![Dependencies](https://img.shields.io/badge/dependencies-none-2ea44f)](pyproject.toml)
+[![Last commit](https://img.shields.io/github/last-commit/PROxZONE/OmniBugHunter)](https://github.com/PROxZONE/OmniBugHunter/commits/main)
+[![Stars](https://img.shields.io/github/stars/PROxZONE/OmniBugHunter)](https://github.com/PROxZONE/OmniBugHunter/stargazers)
+[![Open issues](https://img.shields.io/github/issues/PROxZONE/OmniBugHunter)](https://github.com/PROxZONE/OmniBugHunter/issues)
+[![Pull requests welcome](https://img.shields.io/badge/PRs-welcome-2ea44f)](CONTRIBUTING.md)
 
-[Quickstart](#quickstart) · [What it finds](#what-it-finds) · [Named bugs](docs/BUGS.md) · [Source code](docs/CODE.md) · [Government](docs/GOVERNMENT.md) · [Servers](docs/SERVERS.md) · [Benchmarks](docs/BENCHMARKS.md) · [AI agent](docs/AI.md) · [All docs](#documentation)
+[![Checks](https://img.shields.io/badge/checks-88-1b64be)](docs/CHECKS.md)
+[![Signatures](https://img.shields.io/badge/server%20signatures-208-1b64be)](docs/SERVERS.md)
+[![Named bugs](https://img.shields.io/badge/named%20bugs-104-1b64be)](docs/BUGS.md)
+[![Bug classes](https://img.shields.io/badge/bug%20classes-90-1b64be)](docs/BUGS.md)
+[![Package advisories](https://img.shields.io/badge/package%20advisories-295%2C000%2B-1b64be)](docs/BUGS.md#hundreds-of-thousands-of-published-bugs)
+[![Critical NVD entries](https://img.shields.io/badge/critical%20NVD%20entries-61%2C000%2B-1b64be)](docs/BUGS.md#hundreds-of-thousands-of-published-bugs)
+[![Official programs](https://img.shields.io/badge/official%20programs-39-1b64be)](docs/GOVERNMENT.md)
+[![Playbooks](https://img.shields.io/badge/defensive%20playbooks-200-1b64be)](docs/skills.md)
+[![Practice sites](https://img.shields.io/badge/practice%20sites-3-1b64be)](docs/BENCHMARKS.md#golden-set)
+[![Providers](https://img.shields.io/badge/LLM%20providers-12-1b64be)](docs/AI.md#providers)
+
+[![OWASP Top 10:2025](https://img.shields.io/badge/OWASP%20Top%2010-2025-444c56?logo=owasp&logoColor=white)](docs/GOVERNMENT.md)
+[![OWASP API Security Top 10:2023](https://img.shields.io/badge/OWASP%20API%20Top%2010-2023-444c56?logo=owasp&logoColor=white)](docs/GOVERNMENT.md)
+[![CWE](https://img.shields.io/badge/CWE-mapped-444c56)](docs/CHECKS.md)
+[![CVSS 3.1](https://img.shields.io/badge/CVSS-3.1-444c56)](docs/CHECKS.md)
+[![NIST SP 800-53](https://img.shields.io/badge/NIST-SP%20800--53-444c56)](docs/GOVERNMENT.md)
+[![CISA KEV](https://img.shields.io/badge/CISA-KEV%20catalog-444c56)](docs/SERVERS.md)
+[![SARIF 2.1.0](https://img.shields.io/badge/SARIF-2.1.0-444c56)](docs/CLI.md)
+[![MCP server](https://img.shields.io/badge/MCP-read--only%20server-444c56)](docs/AI.md)
+
+[Quickstart](#quickstart) · [How it works](#how-it-works) · [What it finds](#what-it-finds) · [Named bugs](docs/BUGS.md) · [Source code](docs/CODE.md) · [Government](docs/GOVERNMENT.md) · [Servers](docs/SERVERS.md) · [Benchmarks](docs/BENCHMARKS.md) · [AI agent](docs/AI.md) · [All docs](#documentation)
+
+![Terminal: a scan of a practice site runs 88 checks and lists 29 findings, among them SQL injection, Shellshock and forged SAML logins, most of them marked as confirmed](assets/demo.gif)
+
+<sub>Real output of a scan of the practice site that comes with the tool, played faster.</sub>
 
 </div>
 
----
-
-- **Finds real flaws.** 88 checks and 208 signatures: injection, access control, APIs, browser code, servers, open services, TLS, DNS and leaks.
-- **Front end and back end together.** `ombh scan --code` reads the source code too, and tests the addresses it finds there on the running site.
-- **Knows published bugs.** 104 famous bugs from Heartbleed to the XZ backdoor in a catalogue that says what finds them. Two commands download more than 295,000 package advisories and all 61,000 critical entries of the National Vulnerability Database, and everything is compared on your own computer.
-- **Proves them.** The server must solve a random calculation, call back, or show one test account the data of another. No AI is needed for this.
-- **Built for public bodies too.** Agencies can test their own systems at full depth. Outside researchers get the rules of 39 official programs and gentle limits.
-- **Safe by design.** Scope, speed, budget and approvals are enforced in code, not in a prompt.
-- **Works everywhere.** Plain Python without extra packages. Add any of 12 AI providers if you want an agent that plans further tests.
+<table>
+<tr>
+<td width="33%" valign="top">
+<img src="assets/icons/web.svg" width="36" height="36" alt=""><br>
+<b>Finds real flaws</b><br>
+88 checks and 208 signatures: injection, access control, APIs, browser code, servers, open services, TLS, DNS and leaks.
+</td>
+<td width="33%" valign="top">
+<img src="assets/icons/code.svg" width="36" height="36" alt=""><br>
+<b>Front end and back end together</b><br>
+<code>ombh scan --code</code> reads the source code too, and tests the addresses it finds there on the running site.
+</td>
+<td width="33%" valign="top">
+<img src="assets/icons/bugs.svg" width="36" height="36" alt=""><br>
+<b>Knows published bugs</b><br>
+104 famous ones from Heartbleed to the XZ backdoor, more than 295,000 package advisories and all 61,000 critical entries of the NVD. Compared on your own computer.
+</td>
+</tr>
+<tr>
+<td width="33%" valign="top">
+<img src="assets/icons/proof.svg" width="36" height="36" alt=""><br>
+<b>Proves them</b><br>
+The server must solve a random calculation, call back, or show one test account the data of another. No AI is needed for this.
+</td>
+<td width="33%" valign="top">
+<img src="assets/icons/scope.svg" width="36" height="36" alt=""><br>
+<b>Safe by design</b><br>
+Scope, speed, budget and approvals are enforced in code, not in a prompt.
+</td>
+<td width="33%" valign="top">
+<img src="assets/icons/public.svg" width="36" height="36" alt=""><br>
+<b>Built for public bodies too</b><br>
+Agencies can test their own systems at full depth. Outside researchers get the rules of 39 official programs and gentle limits.
+</td>
+</tr>
+<tr>
+<td width="33%" valign="top">
+<img src="assets/icons/host.svg" width="36" height="36" alt=""><br>
+<b>Checks the machine itself</b><br>
+<code>ombh host</code> compares installed packages, processor flaws and settings of a Linux computer. It only reads.
+</td>
+<td width="33%" valign="top">
+<img src="assets/icons/report.svg" width="36" height="36" alt=""><br>
+<b>Reports people can use</b><br>
+One HTML file with risk, place, evidence and fix. Also Markdown, JSON, SARIF, HackerOne text and a disclosure report.
+</td>
+<td width="33%" valign="top">
+<img src="assets/icons/agent.svg" width="36" height="36" alt=""><br>
+<b>AI only if you want it</b><br>
+Plain Python without extra packages. Add any of 12 AI providers if you want an agent that plans further tests.
+</td>
+</tr>
+</table>
 
 > [!IMPORTANT]
 > **Authorized testing only.** Test systems you own, or systems whose owner allows it in writing or in a published policy. The engine does not start without `"authorized": true` and an `authorization_note`, and it blocks every address that is not listed. Without `--active` it only reads.
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-dark.png">
+  <img alt="Four inputs (running site or API, source code, this Linux machine, published bugs) go into the engine. It asks for permission, looks for flaws, proves them and compares versions. It writes HTML, Markdown, JSON, SARIF, HackerOne and disclosure reports and a compliance count" src="assets/how-it-works-light.png">
+</picture>
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains each step and how to add your own check.
 
 ## Measured, not promised
 
 These are vulnerable apps written by other people, with a published list of their flaws. "Before" is this repository before the engine was rebuilt.
 
-| Practice target | Before | Now |
-|---|---|---|
-| OWASP Benchmark for Python, 264 real flaws | 30 found (11%) | **221 found (84%)** |
-| The same benchmark, 452 safe look-alikes | 0 false alarms | **0 false alarms** |
-| DSVW, a vulnerable web app | 8 of 19 | **18 of 19** |
-| VAmPI, a vulnerable REST API | 2 of 8 | **8 of 8** |
-| Source code of the OWASP Benchmark for Python, 452 real flaws | no code scanner | **413 found (91%)**, 11% false alarms |
-| Source code of the OWASP Benchmark for Java, 1,415 real flaws | no code scanner | **1,342 found (95%)**, 22% false alarms |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmarks-dark.png">
+  <img alt="Bar chart of the share of known flaws found, now and before the engine was rebuilt. The table below has the same numbers" src="assets/benchmarks-light.png">
+</picture>
+
+| Practice target | Before | Now | False alarms now |
+|---|---|---|---|
+| OWASP Benchmark for Python, running site, 264 real flaws | 30 found (11%) | **221 found (84%)** | **0** of 452 safe look-alikes |
+| DSVW, a vulnerable web app | 8 of 19 | **18 of 19** | not measured |
+| VAmPI, a vulnerable REST API | 2 of 8 | **8 of 8** | not measured |
+| Source code of the OWASP Benchmark for Python, 452 real flaws | no code scanner | **413 found (91%)** | 11% |
+| Source code of the OWASP Benchmark for Java, 1,415 real flaws | no code scanner | **1,342 found (95%)** | 22% |
 
 No scanner finds every bug, and this one does not either. The engine was improved while looking at these apps, so expect less on an app it has never seen. [docs/BENCHMARKS.md](docs/BENCHMARKS.md) lists what is still missed and how to repeat the test.
 
@@ -97,7 +179,33 @@ The agent asks before every request that sends test values. `--yes-active` appro
   <img alt="HTML report of a scan of the practice portal: 4 critical, 11 high, 10 medium, 3 low and 2 info findings, and a table with problem, place and fix" src="assets/report-light.png">
 </picture>
 
-One HTML file that works offline, on a phone and in print. Also available: Markdown, JSON, SARIF 2.1.0 for code-scanning dashboards, a HackerOne submission, and a disclosure report for public bodies. Each one says "Tested with OmniBugHunter by PROxZONE". Every finding has a CVSS score, a CWE number, evidence without secrets, and a fix. Findings that attackers already use, according to CISA's catalog, are marked and come first.
+One HTML file that works offline, on a phone and in print. Also available: Markdown, JSON, SARIF 2.1.0 for code-scanning dashboards, a HackerOne submission, and a disclosure report for public bodies. Each one says "Tested with OmniBugHunter by PROxZONE". Findings that attackers already use, according to CISA's catalog, are marked and come first.
+
+**Every finding explains itself.** It has a risk level, evidence without secrets, and a fix, together with its CWE number and, for many flaws, a CVSS 3.1 score. In this example the tool asked Bash to multiply two random numbers, and the page answered with the result:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/finding-dark.png">
+  <img alt="One finding in the report: Shellshock, critical, CVSS 9.8, with address, what is wrong, what an attacker can do, how to fix it, OWASP, NIST and CWE labels, and the request and response that prove it" src="assets/finding-light.png">
+</picture>
+
+## Source code too
+
+`ombh code` follows outside text through back end and front end, reads the versions of packages, and checks build pipelines, containers and cloud files. It runs nothing.
+
+![Terminal: ombh code finds SQL injection, command injection, an unsafe GitHub workflow, old packages, guessable tokens and DOM XSS in a small shop](assets/terminal-code.png)
+
+<details>
+<summary><b>More pictures:</b> the report of a code scan, and a check of a Linux machine</summary>
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/report-code-dark.png">
+  <img alt="HTML report of the source code scan: 5 critical, 3 high, 2 medium and 1 low finding with file, line and fix" src="assets/report-code-light.png">
+</picture>
+
+![Terminal: ombh host lists installed packages with published security problems and the version that fixes them](assets/terminal-host.png)
+
+</details>
 
 ## What it finds
 
@@ -118,6 +226,17 @@ One HTML file that works offline, on a phone and in print. Also available: Markd
 | **Languages** | Python, PHP, Ruby, ASP.NET, classic ASP, Java, Node.js, Go, Perl, with Rails, Laravel, Spring and more |
 
 The full list, with risk level and CWE, is in [docs/CHECKS.md](docs/CHECKS.md). [docs/BUGS.md](docs/BUGS.md) says for 104 named bugs and 90 classes of mistakes how sure the result is, and which ones no software can test.
+
+### The bug catalogue
+
+The catalogue says for every bug what finds it, and how certain that is. It also names the bugs that no software of this kind can test.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/coverage-dark.png">
+  <img alt="Of 104 named bugs, 23 can be proved, 40 are likely results, 10 are hints and 31 cannot be tested. Of 90 classes of mistakes, 48 can be proved, 35 are likely results and 7 are hints" src="assets/coverage-light.png">
+</picture>
+
+![Terminal: ombh bugs show log4shell prints the CVE numbers, how sure the result is, what finds it, and since when it is used in attacks. ombh bugs list prints the catalogue](assets/terminal-bugs.png)
 
 ## For government agencies
 
@@ -204,3 +323,9 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for
 ## License
 
 MIT, see [LICENSE](LICENSE). Bundled data from other projects is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+<div align="center">
+<br>
+<b>OmniBugHunter by <a href="https://github.com/PROxZONE">PROxZONE</a></b><br>
+<sub>Test only what you own or what you may test. <a href="#quickstart">Start here</a> · <a href="docs/CLI.md">All commands</a> · <a href="SECURITY.md">Report a problem in this tool</a></sub>
+</div>

@@ -1,5 +1,10 @@
 # Architecture
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/how-it-works-dark.png">
+  <img alt="Four inputs go into the engine, which asks for permission, looks for flaws, proves them, compares versions and writes reports" src="../assets/how-it-works-light.png">
+</picture>
+
 ## How a scan runs
 
 ```
@@ -161,7 +166,7 @@ ombh/
 scripts/
   ombh.sh / ombh.ps1 / ombh.cmd   cross-shell launchers
   install.sh / install.ps1        one-command setup
-assets/                  README banner and report pictures
+assets/                  pictures: real output of the tool, and charts with the numbers of BENCHMARKS.md and BUGS.md
 docs/                    the pages listed in the README
 evals/                   golden.json, recipe.json, run_eval.py
   external/              scores against vulnerable apps written by other people

@@ -12,6 +12,7 @@ from .intel.advisories import CPE, LANGUAGES
 from .models import SEVERITY_ORDER, Finding
 from .reporting.report import severity_counts, write_report
 from .store import FindingsStore
+from .term import level, paint, shorten, width
 
 
 def _log(quiet: bool):
@@ -37,9 +38,9 @@ def _show(findings: list[Finding], limit: int) -> None:
     for f in findings[:limit]:
         lines = str((f.evidence or [{}])[0].get("notes", "")).split("\n")
         text = lines[-1 if f.method == "CODE" else 0].strip()  # code: the last step of the path. Packages: the worst problem
-        print(f"[{f.severity.upper():8}] {f.url.replace('#L', ':')}  {f.title} ({f.confidence})")
+        print(f"{level(f.severity)} {f.url.replace('#L', ':')}  {paint(f.title, 'bold')} {paint(f'({f.confidence})', 'dim')}")
         if text:
-            print(f"           {text[:150]}")
+            print(f"           {paint(shorten(text, max(40, width() - 12)), 'dim')}")
     if len(findings) > limit:
         print(f"... and {len(findings) - limit} more (see the report, or use --max {len(findings)})")
     counts = severity_counts(findings)
@@ -177,7 +178,7 @@ def cmd_host(args) -> int:
 
 def _bug_line(entry: dict[str, Any]) -> str:
     cves = " ".join(entry["cve"][:2])
-    return f"{entry['sure']:7} {entry['severity']:9} {entry['name'][:44]:44} {cves:29} {', '.join(entry['found_by'][:3]) or '-'}"
+    return f"{paint(format(entry['sure'], '7'), entry['sure'])} {paint(format(entry['severity'], '9'), entry['severity'])} {entry['name'][:44]:44} {cves:29} {', '.join(entry['found_by'][:3]) or '-'}"
 
 
 def cmd_bugs(args) -> int:
@@ -200,10 +201,10 @@ def cmd_bugs(args) -> int:
             return _dump(rows)
         for entry in rows[:10]:
             known = [k for k in map(intel.exploited, entry["cve"]) if k]
-            print(f"{entry['name']}  ({entry['category']}, {entry['severity']}, {entry['cwe']}{', ' + entry['capec'] if entry.get('capec') else ''})")
+            print(f"{paint(entry['name'], 'bold')}  ({entry['category']}, {entry['severity']}, {entry['cwe']}{', ' + entry['capec'] if entry.get('capec') else ''})")
             for label, text in (("CVE", " ".join(entry["cve"])), ("sure", f"{entry['sure']}: {bugs.catalogue()['sure'][entry['sure']]}"), ("found by", " ".join(entry["found_by"])), ("note", entry["note"]), ("attacks", f"known to be used in real attacks since {known[0]['added']} (CISA KEV)" if known else "")):
                 if text:
-                    print(f"  {label + ':':10} {text}")
+                    print(f"  {label + ':':10} {paint(text, entry['sure']) if label == 'sure' else text}")
             for command in bugs.commands(entry):
                 print(f"  {'run:':10} {command}")
             print()
@@ -247,7 +248,7 @@ def cmd_bugs(args) -> int:
             if args.json:
                 return _dump([vars(h) for h in hits])
             for h in hits[: args.limit]:
-                print(f"{h.severity:9} {h.cve or h.id:20} {'MALICIOUS ' if h.malicious else ''}{h.title[:110]}" + (f"  [fixed in {h.fixed}]" if h.fixed else ""))
+                print(f"{paint(format(h.severity, '9'), h.severity)} {h.cve or h.id:20} {'MALICIOUS ' if h.malicious else ''}{h.title[:110]}" + (f"  [fixed in {h.fixed}]" if h.fixed else ""))
             if data.covers(ecosystem):
                 source = f"{ecosystem} advisories {data.age(ecosystem)}"
             elif ecosystem == CPE:
@@ -263,7 +264,7 @@ def cmd_bugs(args) -> int:
             return _dump({"advisories": rows, "known_exploited": attacks})
         for r in rows:
             cve = next((a for a in r["aliases"].split() if a.startswith("CVE-")), "")
-            print(f"{r['severity']:9} {r['score'] or '':<5} {r['id']:22} {cve:17} {r['title'][:100]}")
+            print(f"{paint(format(r['severity'], '9'), r['severity'])} {r['score'] or '':<5} {r['id']:22} {cve:17} {r['title'][:100]}")
         for r in attacks:
             print(f"attacked  since {r['added']} {r['cve']:17} {r['vendor']} {r['product']}: {r['name']}")
         print(f"\n{len(rows)} advisories, {len(attacks)} known exploited vulnerabilities")

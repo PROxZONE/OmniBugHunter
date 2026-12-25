@@ -219,6 +219,19 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(run("programs", "--scope", "eu-commission", "--out", str(other))[0], 1)
             self.assertFalse(other.exists())
 
+    def test_a_scan_does_not_take_over_old_findings(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"OMBH_DATA": folder}):
+            scope, out = Path(folder) / "scope.json", Path(folder) / "f.json"
+            scope.write_text(json.dumps({"engagement": "t", "authorized": True, "authorization_note": "own", "targets": ["http://127.0.0.1:9"], "allow_local": True, "max_rps": 0}))
+            for extra, expected in (([], 0), (["--append"], 1)):
+                store = FindingsStore()
+                store.add(finding())
+                store.path = out
+                store.save()
+                self.assertEqual(run("scan", "--scope", str(scope), "--checks", "headers", "--out", str(out), "--no-history", "--quiet", *extra)[0], 0)
+                with self.subTest(extra=extra):
+                    self.assertEqual([f.id for f in FindingsStore(out).all()].count(finding().id), expected)
+
     def test_compliance_and_templates(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"OMBH_DATA": folder}):
             store = FindingsStore(Path(folder) / "f.json")

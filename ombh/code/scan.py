@@ -36,6 +36,10 @@ MAX_BYTES = 1_500_000
 _BROWSER = ("dom_xss", "prototype_pollution", "post_message", "dom_clobbering")
 
 
+def _count(number: int, what: str) -> str:
+    return f"{number} {what}{'' if number == 1 else 's'}"
+
+
 @dataclass
 class CodeResult:
     findings: list[Finding] = field(default_factory=list)
@@ -54,16 +58,16 @@ class CodeResult:
         """The same fields a live scan has, for the reports."""
         return {
             "target": target, "checks_run": ["code"], "findings_count": len(self.findings), "elapsed_ms": self.elapsed_ms, "errors": self.errors, "targets": [target], "finished": not self.errors,
-            "technologies": {k: f"{v} files" for k, v in sorted(self.languages.items(), key=lambda x: -x[1])}, "coverage": self.notes(),
+            "technologies": {k: _count(v, 'file') for k, v in sorted(self.languages.items(), key=lambda x: -x[1])}, "coverage": self.notes(),
         }
 
     def notes(self) -> list[str]:
-        out = [f"{self.files} files with {self.lines} lines were read; nothing was run"]
-        out += [f"{count} files left out: {reason}" for reason, count in sorted(self.skipped.items())]
+        out = [f"{_count(self.files, 'file')} with {_count(self.lines, 'line')} were read; nothing was run"]
+        out += [f"{_count(count, 'file')} left out: {reason}" for reason, count in sorted(self.skipped.items())]
         if self.packages:
-            out.append(f"{len(self.packages)} packages with an exact version were compared with {self.package_data}")
+            out.append(f"{_count(len(self.packages), 'package')} with an exact version compared with {self.package_data}")
         if self.ignored:
-            out.append(f"{self.ignored} findings are switched off with an 'ombh: ignore' comment")
+            out.append(f"{_count(self.ignored, 'finding')} switched off with an 'ombh: ignore' comment")
         return out
 
 
