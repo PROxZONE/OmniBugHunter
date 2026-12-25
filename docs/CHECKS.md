@@ -14,7 +14,7 @@ This table is written by `ombh checks --markdown`, and a test fails when it is o
 
 | Check | Risk | CWE | What it does |
 |---|---|---|---|
-| `sqli` | active | CWE-89 | SQL injection: database errors, true/false conditions, conditional errors and time delays, in every request part |
+| `sqli` | active | CWE-89 | SQL injection: database errors, true/false conditions, conditional errors, UNION reads, time delays and out-of-band callbacks, in every request part |
 | `nosqli` | active | CWE-943 | NoSQL injection: query errors, MongoDB operators such as $ne, and JavaScript conditions |
 | `xss` | active | CWE-79 | Reflected cross-site scripting; the answer is parsed like a browser does, so escaped or quoted text is not reported |
 | `stored_xss` | active | CWE-79 | Stored cross-site scripting: revisits pages and looks for test values that were sent earlier and now run as script |
@@ -138,6 +138,7 @@ This table is written by `ombh checks --markdown`, and a test fails when it is o
 A strange answer is not a finding. Each check looks for something that only happens when the flaw is real:
 
 - **SQL, command, code and template injection:** the server solves a random calculation, answers a true and a false question differently, or waits exactly as long as asked. Each result is repeated with new random values.
+- **SQL injection, every known angle:** a database error from the real parser, a true/false condition (boolean-blind), a conditional error, a `UNION SELECT` that returns a random marker the database had to produce (and often its version), a measured time delay, and an out-of-band callback for a blind database. The `UNION` marker is only accepted when it appears somewhere other than the payload echoed back, so a page that merely reflects input is not reported. Every payload reads or calculates; none writes, deletes or opens a shell.
 - **XSS:** the answer is read the way a browser reads it. Escaped or quoted text is not reported.
 - **Path traversal:** a harmless system file comes back, or existing and made-up paths give two clearly different answers. The scanner never creates files.
 - **SSRF, XXE, Log4Shell and blind command injection:** the server calls back to a listener you run (`oob` in the scope file).

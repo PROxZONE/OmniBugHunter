@@ -36,6 +36,8 @@ For `--intrusive`, set `program.testing` to `"intrusive"` as well. It takes both
 
 **Internal networks:** set `allow_local` to `true` and list the addresses. **App servers on other ports:** `"ports": "common"`, or a list. See [SERVERS.md](SERVERS.md).
 
+**Capacity testing:** to see how much load your own system handles, use `ombh load` (add `"load"` to `program.allow`, or set `program.testing` to `"intrusive"`). It raises traffic in stages and stops as soon as the server shows strain. It is not a denial-of-service tool and is refused under a public disclosure policy. See [LOAD.md](LOAD.md).
+
 **Access control needs two test accounts.** Create `alice` and `bob` with made-up data and put their session headers into `identities`. Many serious flaws in public services are of the kind "one citizen can open another citizen's file". Only two accounts can show that.
 
 ### A repeating routine

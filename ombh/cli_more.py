@@ -9,10 +9,12 @@ from pathlib import Path
 from . import compliance, history, intel
 from .gov import programs as gov_programs
 from .gov import templates as gov_templates
+from .loadtest import DEFAULT_MAX_ERROR_RATE, DEFAULT_RAMP, DEFAULT_STAGE_SECONDS, LoadPlan, run_load
 from .nuclei_import import ImportProblem, import_folder
 from .scanner import catalog
 from .scanner.base import check_catalog
 from .scanner.signatures import bundled, user_templates
+from .scope import ScopePolicy, ScopeViolation
 
 
 def _dump(data: object) -> int:
@@ -210,6 +212,62 @@ def cmd_compliance(args) -> int:
     return 0
 
 
+def _confirm_load(plan: LoadPlan, yes: bool) -> bool:
+    peak = max(plan.ramp)
+    total = len(plan.ramp) * plan.stage_seconds
+    print(
+        f"Capacity test: {plan.method} {plan.url}, up to {peak} simultaneous users for up to {total:g}s, "
+        "stopping as soon as the server shows strain.",
+        file=sys.stderr,
+    )
+    if yes:
+        return True
+    if not sys.stdin.isatty():
+        print("No terminal to confirm at. Re-run with --yes, and only against a system you own or may test.", file=sys.stderr)
+        return False
+    answer = input("Only do this on a system you own or are authorized to test. Continue? [y/N] ").strip().lower()
+    return answer in ("y", "yes")
+
+
+def cmd_load(args) -> int:
+    try:
+        policy = ScopePolicy.load(args.scope)
+    except (OSError, ValueError, ScopeViolation) as exc:
+        print(f"cannot read the scope file {args.scope}: {exc}", file=sys.stderr)
+        return 2
+    url = args.url or (policy.targets[0] if policy.targets else "")
+    if not url:
+        print("no target: pass --url or put one in the scope file's targets", file=sys.stderr)
+        return 2
+    try:
+        ramp = tuple(int(x) for x in args.ramp.split(",") if x.strip()) if args.ramp else DEFAULT_RAMP
+    except ValueError:
+        print("--ramp must be a comma list of numbers, e.g. 1,5,10,25", file=sys.stderr)
+        return 2
+    plan = LoadPlan(
+        url=url, method=args.method.upper(), ramp=ramp, stage_seconds=args.stage_seconds,
+        max_error_rate=args.max_error_rate, timeout=args.timeout, identity=args.identity,
+    ).normalised()
+    if not _confirm_load(plan, args.yes):
+        print("cancelled.", file=sys.stderr)
+        return 1
+    log = (lambda m: None) if args.quiet else (lambda m: print(m, file=sys.stderr))
+    try:
+        result = run_load(policy, plan, log=log)
+    except ScopeViolation as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    if args.out:
+        text = result.to_markdown() if args.out.endswith(".md") else json.dumps(result.to_dict(), indent=2, ensure_ascii=False) + "\n"
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"written: {args.out}")
+    if args.json:
+        return _dump(result.to_dict())
+    print()
+    print(result.to_markdown())
+    return 0
+
+
 def add_commands(sub) -> None:
     p = sub.add_parser("checks", help="list every check with its risk level")
     p.add_argument("--risk", choices=["safe", "active", "intrusive"], default="")
@@ -263,3 +321,18 @@ def add_commands(sub) -> None:
     p.add_argument("--findings", required=True)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_compliance)
+
+    p = sub.add_parser("load", help="capacity / load test a system you own or are contracted to test (not a DoS tool)")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--url", default="", help="target URL (default: the first target in the scope file)")
+    p.add_argument("--method", default="GET", help="GET or HEAD; a data-changing method needs the state_change permission")
+    p.add_argument("--ramp", default="", help="comma list of simultaneous-user counts, e.g. 1,5,10,25 (default: 1,2,5,10,20,50)")
+    p.add_argument("--stage-seconds", type=float, default=DEFAULT_STAGE_SECONDS, dest="stage_seconds", help="seconds per stage")
+    p.add_argument("--max-error-rate", type=float, default=DEFAULT_MAX_ERROR_RATE, dest="max_error_rate", help="stop when this share of responses fail (default 0.10)")
+    p.add_argument("--timeout", type=float, default=10.0)
+    p.add_argument("--identity", default="", help="a named identity from the scope file, to send its headers")
+    p.add_argument("--out", default="", help="write the report to this file (.md or .json)")
+    p.add_argument("--yes", action="store_true", help="skip the confirmation prompt (required when there is no terminal)")
+    p.add_argument("--quiet", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_load)

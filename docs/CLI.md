@@ -31,6 +31,7 @@ ombh programs   [id] [--search Q] [--country C] [--testing-only] [--scope id|own
 ombh history    [--engagement E] [--limit N] [--remove SCAN] [--json]
 ombh diff       [OLD NEW] [--engagement E] [--fail-on-new] [--json]
 ombh compliance --findings findings.json [--json]
+ombh load       --scope S [--url U] [--ramp 1,5,10,25] [--stage-seconds N] [--max-error-rate R] [--out r.md] [--yes]
 ombh intel      status | update | search WORDS
 ombh templates  list | import FOLDER [--name NAME]
 ombh report     --format vdp|html ...             (next to md, json, sarif, h1)
