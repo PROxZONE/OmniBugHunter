@@ -120,7 +120,7 @@ With a provider key, add `--llm openai:gpt-4o-mini` to also run AI triage over e
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -t .    # 323 tests, about 4 minutes, no network or API keys needed
+python3 -m unittest discover -s tests -t .    # 328 tests, about 4 minutes, no network or API keys needed
 # or, with pytest:
 python3 -m pytest -q
 ```
