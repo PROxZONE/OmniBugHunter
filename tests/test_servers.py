@@ -3,6 +3,7 @@
 import shutil
 import socket
 import ssl
+import struct
 import subprocess
 import tempfile
 import threading
@@ -138,6 +139,49 @@ class ServiceTests(unittest.TestCase):
         self.addCleanup(admin.shutdown)
         findings = scan(self.base, ["services", "signatures", "server_software"], [port], active=True).findings
         self.assertTrue(any(f":{port}" in f.url for f in findings), [f.title for f in findings])
+
+    def test_versions_in_greetings(self):
+        old = self.open(lambda d: None, b"SSH-2.0-OpenSSH_9.6p1\r\n")
+        packaged = self.open(lambda d: None, b"SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.10\r\n")
+        fixed = self.open(lambda d: None, b"SSH-2.0-OpenSSH_9.8p1\r\n")
+        found = {f.url.rsplit(":", 1)[1]: f for f in scan(self.base, ["services"], [old, packaged, fixed], active=True).findings}
+        self.assertEqual(set(found), {str(old), str(packaged)})
+        self.assertIn("cve-2024-6387", found[str(old)].tags)
+        self.assertEqual((found[str(old)].severity, found[str(old)].confidence), ("high", "likely"))
+        self.assertEqual((found[str(packaged)].severity, found[str(packaged)].confidence), ("medium", "heuristic"))
+
+    def test_old_windows_protocols(self):
+        def smb(old, compression):
+            def answer(data):
+                if data[4:8] == b"\xffSMB":
+                    return b"\0\0\0\x29\xffSMB\x72" + bytes(27) + b"\x11\0\0" + bytes(10) if old else None
+                if data[4:8] == b"\xfeSMB":
+                    context = struct.pack("<HHI", 3, 10, 0) + struct.pack("<HHIH", 1, 0, 0, 1)
+                    body = struct.pack("<HHHH", 65, 1, 0x0311, 1 if compression else 0) + bytes(48) + struct.pack("<HHI", 128, 0, 128)
+                    return b"\0\0\0\xff\xfeSMB" + bytes(60) + body + (context if compression else b"")
+                return None
+            return answer
+
+        def rdp(reply):
+            return lambda data: bytes.fromhex(reply) if data.startswith(b"\x03\0\0\x13\x0e\xe0") else None
+
+        cases = {
+            self.open(smb(True, False)): {"smb1"}, self.open(smb(False, True)): {"smb3-compression"}, self.open(smb(False, False)): set(),
+            self.open(rdp("030000130ed000001234000209080001000000")): {"rdp-nla"}, self.open(rdp("030000130ed000001234000300080005000000")): set(),
+        }
+        findings = scan(self.base, ["services"], list(cases), active=True, depth="deep").findings
+        for port, expected in cases.items():
+            self.assertEqual({f.parameter for f in findings if f.url.endswith(f":{port}")}, expected)
+
+    def test_old_exchange_build(self):
+        builds = {"15.2.595.3": True, "15.2.792.15": False, "15.1.2242.4": True, "15.1.2242.12": False}
+        for build, vulnerable in builds.items():
+            with self.subTest(build):
+                server, port = web({"X-OWA-Version": build})
+                self.addCleanup(server.server_close)
+                self.addCleanup(server.shutdown)
+                findings = scan(f"http://127.0.0.1:{port}", ["server_software"]).findings
+                self.assertEqual(any("ProxyShell" in f.description for f in findings), vulnerable)
 
     def test_only_listed_ports_are_touched(self):
         asked = []

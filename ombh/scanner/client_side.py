@@ -10,6 +10,7 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
 from .. import intel
+from ..intel.advisories import Advisories
 from ..http import Response
 from ..models import Finding
 from .analysis import token
@@ -302,6 +303,15 @@ class SourceMapCheck(Check):
 
 
 _VERSION = r"[0-9][0-9.a-z_\-]+"
+# Libraries that are the same thing in retire.js and in npm. Other names could belong to somebody else.
+_NPM_NAMES = {
+    "angularjs": "angular", "backbone.js": "backbone", "mustache.js": "mustache", "DOMPurify": "dompurify", "moment.js": "moment", "underscore.js": "underscore", "tinyMCE": "tinymce", "jquery.datatables": "datatables.net", "nextjs": "next",
+    "pdf.js": "pdfjs-dist", "threejs": "three", "highlightjs": "highlight.js", "ckeditor": "ckeditor4", "jquery.terminal": "jquery.terminal",
+}
+_SAME_NAME = {
+    "jquery", "jquery-migrate", "jquery-validation", "jquery-ui", "knockout", "@angular/core", "handlebars", "plupload", "react", "react-dom", "bootstrap", "bootstrap-select", "vue", "svelte", "axios", "markdown-it", "jszip", "chart.js",
+    "highcharts", "select2", "blueimp-file-upload", "lodash", "ua-parser-js", "mathjax", "marked", "echarts", "video.js", "quill", "swiper", "protobufjs", "es-toolkit", "gsap", "preact",
+}
 
 
 @register
@@ -325,6 +335,7 @@ class VulnerableComponentsCheck(Check):
         for (name, version), url in found.items():
             ctx.discovery.technologies.setdefault(name, version)
             hits = [v for v in rules[name].get("vulnerabilities") or [] if in_range(version, v.get("atOrAbove"), v.get("below"))]
+            hits += self._published(name, version, {c for v in hits for c in (v.get("identifiers") or {}).get("CVE", [])})
             if not hits:
                 continue
             order = ["low", "medium", "high", "critical"]
@@ -348,6 +359,15 @@ class VulnerableComponentsCheck(Check):
                 )
             )
         return findings
+
+    @staticmethod
+    def _published(name: str, version: str, listed: set[str]) -> list[dict]:
+        """Problems from the advisory database (ombh intel update --advisories) that retire.js does not list."""
+        package = _NPM_NAMES.get(name, name if name in _SAME_NAME else "")
+        if not package:
+            return []
+        with Advisories() as data:
+            return [{"severity": h.severity, "identifiers": {"CVE": [h.cve] if h.cve else [], "summary": h.title}} for h in data.check("npm", package, version) if not h.malicious and (h.cve or h.id) not in listed]
 
     @staticmethod
     def _detect(extractors: dict, url: str, text: str) -> str:

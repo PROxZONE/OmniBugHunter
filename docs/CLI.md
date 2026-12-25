@@ -33,9 +33,13 @@ ombh diff       [OLD NEW] [--engagement E] [--fail-on-new] [--json]
 ombh compliance --findings findings.json [--json]
 ombh load       --scope S [--url U] [--ramp 1,5,10,25] [--stage-seconds N] [--max-error-rate R] [--out r.md] [--yes]
 ombh intel      status | update | search WORDS
+ombh intel      update --advisories [NAMES] | --system | --nvd YEARS [--min-score 9]
+ombh bugs       list|show|search|package|coverage|matrix [WORDS] [--kind named|class] [--sure proof|likely|hint|no] [--compare CSV] [--json]
+ombh code       PATH [--html R] [--sarif R] [--sure] [--fail-on high] [--recipe-out R] [--tests]
+ombh host       [--html R] [--sarif R] [--fail-on high]
 ombh templates  list | import FOLDER [--name NAME]
 ombh report     --format vdp|html ...             (next to md, json, sarif, h1)
-ombh lab        --site agency [--safe] [--config DIR]
+ombh lab        --site shop|agency|arena [--safe] [--config DIR]
 ```
 
 ### Options of `scan` and `hunt`
@@ -46,6 +50,7 @@ ombh lab        --site agency [--safe] [--config DIR]
 | `--intrusive` | Together with `--active`: also run checks that write, upload or put load on the server. For a test copy or an agreed window |
 | `--depth quick\|normal\|deep` | How much to try, see [CHECKS.md](CHECKS.md#depth) |
 | `--checks a,b` / `--skip a,b` | Only these checks / all but these |
+| `--code FOLDER` | Also read this source code, and test the addresses found in it on the running site ([CODE.md](CODE.md)) |
 | `--html report.html` | One-file HTML report that works offline |
 | `--no-history` | Do not save the scan in `~/.ombh/history.sqlite3` |
 

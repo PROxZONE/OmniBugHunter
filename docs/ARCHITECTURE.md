@@ -61,7 +61,7 @@ The base parts of the tool. What was added later (servers, government mode, hist
 
 ```
 ombh/
-  cli.py, cli_more.py    commands
+  cli.py, cli_more.py, cli_code.py    commands
   scope.py               authorization gate, allowlist, rate limit, budget, test window
   http.py                scope-guarded client, evidence capture
   dnsclient.py           small DNS client for mail, takeover and zone checks
@@ -74,7 +74,21 @@ ombh/
     policy.py            permission gate and gentle limits for public bodies
     programs.py, .json   39 official disclosure programs
     templates.py         ready-made scope files
-  intel/                 CISA KEV, retire.js data, server version rules
+  intel/                 CISA KEV, retire.js data, server version rules, bug catalogue
+    advisories.py        local database of published advisories (OSV, NVD), matching
+    versions.py          version order of PyPI, npm, Maven, Debian, Alpine and others
+  bugs.py                catalogue of named bugs and classes: search, coverage, test plan
+  hostcheck.py           read-only check of this computer
+  code/
+    scan.py              reads a project in two rounds, comments that switch findings off
+    text.py              languages, comments, statements over several lines
+    flows.py             follows values from outside into dangerous calls, also across files
+    native.py            memory mistakes in C and C++
+    rules.py             single patterns, each with a wrong and a right example
+    files.py             Docker, Kubernetes, Terraform, workflows, mobile app files
+    packages.py          lock files, comparison with the advisories
+    routes.py            web addresses in the code, for the live scan
+    slow_regex.py        regular expressions that can take for ever
   scanner/
     base.py              check framework + registry
     catalog.py           topic and CWE of every check, table for the docs
@@ -88,6 +102,14 @@ ombh/
     versions.py          version comparison
     signatures.py        signature engine, data/signatures/*.json
     infra.py             server versions, open services, TLS
+    tls_attacks.py       Heartbleed, DROWN, ROBOT and other named TLS attacks
+    named.py             Shellshock, Struts, Spring4Shell, Text4Shell
+    smuggling.py         HTTP request smuggling by timing
+    identity.py          OAuth, SAML, second factor, session numbers, padding oracle, workflows
+    browser.py           prototype pollution, postMessage, DOM clobbering
+    ai_apps.py           prompt injection through documents, unsafe model output
+    stored_sql.py        second-order SQL injection
+    perimeter.py         request filters, DNS rebinding
     domain.py            SPF, DMARC, DNSSEC, takeover, security.txt
     access.py            missing login, object ownership, 403 bypass, hidden fields
     client_side.py       DOM XSS, JSONP, secrets, source maps, old libraries, WebSocket
@@ -133,6 +155,7 @@ ombh/
   lab/
     app.py               practice shop (127.0.0.1 only)
     agency.py            practice portal of a public body, with a fixed twin
+    arena.py             practice site for the named bugs and newer checks, with a fixed twin
   evals.py               golden-set runner + scorer
   prompts/               planner.md, triage.md, playbooks/*.md (bundled in the package)
 scripts/

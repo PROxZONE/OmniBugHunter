@@ -141,8 +141,9 @@ class HttpClient:
             handlers.append(urllib.request.ProxyHandler({"http": policy.proxy, "https": policy.proxy}))
         if not policy.verify_tls:
             context = ssl.create_default_context()
-            context.check_hostname = False
-            context.verify_mode = ssl.CERT_NONE
+            # The owner of the scope file asked for this, for test systems with a self-made certificate.
+            context.check_hostname = False  # ombh: ignore[tls-verify-off]
+            context.verify_mode = ssl.CERT_NONE  # ombh: ignore[tls-verify-off]
             handlers.append(urllib.request.HTTPSHandler(context=context))
         self._opener = urllib.request.build_opener(*handlers)
         self.user_agent = DEFAULT_USER_AGENT + (f" contact={policy.contact}" if policy.contact else "")

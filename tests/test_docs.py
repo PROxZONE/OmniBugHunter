@@ -1,12 +1,13 @@
 """The documentation must describe the code that ships."""
 
+import gzip
 import json
 import re
 import tempfile
 import unittest
 from pathlib import Path
 
-from ombh import intel
+from ombh import bugs, intel
 from ombh.gov.programs import load_programs
 from ombh.lab.agency import write_config
 from ombh.scanner import catalog, engine  # noqa: F401  (engine registers the checks)
@@ -39,6 +40,18 @@ class DocsTests(unittest.TestCase):
         products = len(intel.load("servers")["products"])
         for claim in (f"checks-{checks}-", f"{checks} checks and {signatures} signatures", f"signatures-{signatures}-", f"{programs} official programs", f"{products} products"):
             self.assertIn(claim, text)
+
+    def test_numbers_of_the_bug_catalogue_are_true(self):
+        page, readme = (ROOT / "docs/BUGS.md").read_text(encoding="utf-8"), (ROOT / "README.md").read_text(encoding="utf-8")
+        entries = bugs.entries()
+        count = {kind: [sum(e["kind"] == kind and e["sure"] == sure for e in entries) for sure in ("proof", "likely", "hint", "no")] for kind in ("named", "class")}
+        for title, kind in (("Bugs with a name", "named"), ("Classes of mistakes", "class")):
+            self.assertIn(f"| {title} | {' | '.join(map(str, count[kind]))} | {sum(count[kind])} |", page)
+        named, classes = sum(count["named"]), sum(count["class"])
+        self.assertIn(f"{named} named bugs and {classes} classes", readme)
+        self.assertIn(f"{named + classes} catalogue entries", readme)
+        with gzip.open(ROOT / "ombh/intel/critical.json.gz", "rt", encoding="utf-8") as bundle:
+            self.assertIn(f"{len(json.load(bundle)['bugs']):,} advisories", page)
 
     def test_links_inside_the_repo_work(self):
         for page in PAGES:

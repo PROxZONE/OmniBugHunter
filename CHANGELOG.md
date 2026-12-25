@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- **Bug catalogue:** `ombh bugs` lists 104 named bugs (Heartbleed, Shellshock, Log4Shell, XZ backdoor and others) and 90 classes of mistakes with what finds them, how sure the result is, and what to do when it cannot be tested. `coverage --compare` looks up every row of your own bug list, `matrix` writes a test plan. New page `docs/BUGS.md`.
+- **Published advisories on your computer:** `ombh intel update --advisories` stores more than 295,000 records for nine package systems, `--system` those of Debian, Ubuntu or Alpine, and `--nvd` products of the NVD by lowest score. 4,389 critical ones are bundled and work offline. Versions are compared by the rules of each package system.
+- **Source code scanner:** `ombh code` follows values from outside into dangerous calls in Python, JavaScript/TypeScript, PHP, Java/Kotlin, Go, Ruby and C#, also across files. It finds memory mistakes in C and C++, secrets, weak cryptography, races, slow regular expressions, vulnerable and malicious packages, and unsafe pipelines, containers and cloud files. New page `docs/CODE.md`.
+- **Front end and back end in one scan:** `ombh scan --code FOLDER` tests the addresses found in the source on the running site and puts both kinds of findings into one report.
+- **`ombh host`:** read-only check of the computer it runs on: missing security updates, processor flaws, container escape conditions, settings and files.
+- **21 new checks, now 88:** `tls_attacks`, `shellshock`, `struts_ognl`, `spring4shell`, `text4shell`, `smuggling`, `second_order_sqli`, `oauth`, `saml`, `mfa`, `predictable_session`, `padding_oracle`, `workflow`, `prototype_pollution`, `server_prototype_pollution`, `post_message`, `dom_clobbering`, `rag_injection`, `llm_output`, `dns_rebinding`, `request_filter`.
+- **Third practice site** with the named bugs: `ombh lab --site arena`, with `--safe` for a fixed twin.
+- **Recipe file:** `oauth`, `saml`, `mfa`, `workflow`, `rag`, `internal`, `code_seeds`, `code_endpoints`, and `page` in `llm`.
 - **Branding on every report:** HTML, Markdown, JSON, SARIF, HackerOne, disclosure and load reports, and the saved findings file, now say "Tested with OmniBugHunter by PROxZONE". The HTML report has a logo at the top. The text lives in one file, `ombh/branding.py`.
 - **Stronger SQL injection:** on top of database errors, boolean-blind and time-based tests, the `sqli` check now does **UNION-based** detection (finds the column count, returns a random marker the database had to produce, and often reads the database version) and **out-of-band** detection for a blind database (Microsoft SQL Server, Oracle, MySQL/MariaDB make a lookup to your own listener). The UNION marker is only accepted when it appears somewhere other than the payload echoed back, so a page that merely reflects input is not reported.
 - **Capacity / load testing** with `ombh load`: raises traffic in stages and stops the moment the target shows strain (errors climb, it returns 429/503, or latency spikes). It reports throughput and response-time percentiles per stage. It needs the `load` capability, so a public disclosure program (VDP) can never run it; it is for systems you own or are contracted to test. Concurrency, stage length and total time are capped in code. This is **not** a denial-of-service tool and has no flood mode. See [docs/LOAD.md](docs/LOAD.md).
@@ -52,6 +60,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- UNION-based SQL injection is reported only when a misspelled `SELECT` makes the marker disappear. Before, a page that removed the quotes and repeated the rest was reported as proven. The OWASP Benchmark had 9 such false alarms outside its SQL category. The block page of a firewall no longer counts as an accepted query either.
 - Script text inside a redirect answer is no longer reported as XSS, because browsers never show that page.
 - A page that only refuses line breaks is not mistaken for unsafe deserialization.
 - A passive-only permission is now enforced for `--active` and for every check the AI agent starts.

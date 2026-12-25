@@ -115,12 +115,20 @@ class OpenRedirectCheck(PointCheck):
         return None
 
 
+# Address of the topic list and a word that only appears there.
+METADATA = (
+    ("AWS or OpenStack", "http://169.254.169.254/latest/meta-data/", r"\bami-id\b|\binstance-id\b"),
+    ("Alibaba Cloud", "http://100.100.100.200/latest/meta-data/", r"\binstance-id\b|\bregion-id\b"),
+    ("DigitalOcean", "http://169.254.169.254/metadata/v1/", r"\bdroplet_id\b|\bvendor-data\b"),
+)
+
+
 @register
 class SsrfCheck(PointCheck):
     name = "ssrf"
     bug_class = "ssrf.server_side_request"
     risk = "active"
-    description = "Server-side request forgery confirmed by a callback listener, or by making the server fetch one of its own pages"
+    description = "Server-side request forgery confirmed by a callback listener, by making the server fetch one of its own pages, or by the topic list of the cloud metadata service"
 
     def wants(self, ctx: ScanContext, point: Point) -> bool:
         words = set(re.split(r"[^a-z0-9]+", re.sub(r"([a-z])([A-Z])", r"\1_\2", point.name).lower()))
@@ -130,6 +138,20 @@ class SsrfCheck(PointCheck):
         base = baseline(ctx, point)
         if base.status == 0:
             return None
+        found = self._fetches(ctx, point, base)
+        return (self._metadata(ctx, point, base) if found or ctx.deep else None) or found
+
+    def _metadata(self, ctx: ScanContext, point: Point, base: Response) -> Finding | None:
+        """Can the cloud's own information service be read? Only the list of topics is asked for, never keys."""
+        for cloud, address, pattern in METADATA:
+            for payload in (address, *(address.replace("169.254.169.254", other) for other in ("2852039166", "[::ffff:a9fe:a9fe]") if ctx.deep and "169.254.169.254" in address)):
+                resp = send(ctx, point, payload)
+                hit = re.search(pattern, clean(resp.body, payload))
+                if hit and not re.search(pattern, base.body):
+                    return self._finding(point, "confirmed", f"The server fetched the information service of its cloud ({cloud}): the list contains {hit.group()!r}. Only the list of topics was read, no keys", [base.evidence("original value"), resp.evidence(f"payload: {payload}")], "critical")
+        return None
+
+    def _fetches(self, ctx: ScanContext, point: Point, base: Response) -> Finding | None:
         listener = listener_for(ctx)
         if listener:
             ticket = listener.ticket(point.label)
@@ -164,12 +186,12 @@ class SsrfCheck(PointCheck):
             return None
         return self._finding(point, "likely", f"The server reports network errors for the supplied addresses ({first.group()!r} for a closed port, {second.group()!r} for an unknown name)", [closed.evidence("closed local port"), unknown.evidence("unknown host name")])
 
-    def _finding(self, point: Point, confidence: str, proof: str, evidence: list) -> Finding:
+    def _finding(self, point: Point, confidence: str, proof: str, evidence: list, severity: str = "high") -> Finding:
         return point_finding(
             point,
-            title="Server-side request forgery",
+            title="Server-side request forgery" + (" with access to cloud metadata" if severity == "critical" else ""),
             bug_class=self.bug_class,
-            severity="high",
+            severity=severity,
             confidence=confidence,
             description=f"{proof}.",
             impact="Access to internal services, cloud metadata credentials and internal network scanning.",

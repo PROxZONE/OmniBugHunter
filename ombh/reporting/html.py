@@ -90,6 +90,8 @@ def _link(url: str) -> str:
 
 
 def _exchange(finding: Finding, item: dict[str, Any], number: int) -> str:
+    if finding.local:
+        return f"<h3>Evidence</h3><pre>{_e(redact_text(str(item.get('notes') or ''), 1200))}</pre>"
     req, res = item.get("request") or {}, item.get("response") or {}
     lines = [f"{req.get('method', finding.method)} {redact_text(str(req.get('url', finding.url)), 600)}"]
     lines += [f"{k}: {redact_text(str(v), 300)}" for k, v in redact_headers(req.get("headers") or {}).items()]
@@ -111,10 +113,10 @@ def _finding(finding: Finding, number: int, note: str) -> str:
     parts = [
         f'<details class="finding {finding.severity}" id="f{number}" data-level="{finding.severity}"><summary>{_level(finding.severity)}'
         f"<strong>{_e(finding.title)}</strong><span>{'CVSS ' + _e(finding.cvss_score) if finding.cvss_score else ''}</span>"
-        f'<span class="muted">{_e(finding.method)} {_e(finding.url)}{" · " + _e(finding.parameter) if finding.parameter else ""}</span></summary><div class="body">',
+        f'<span class="muted">{"" if finding.local else _e(finding.method) + " "}{_e(finding.url)}{" · " + _e(finding.parameter) if finding.parameter else ""}</span></summary><div class="body">',
         '<dl class="meta">',
-        f"<dt>Address</dt><dd>{_e(finding.method)} {_link(finding.url)}</dd>",
-        f"<dt>Parameter</dt><dd>{_e(finding.parameter)}</dd>" if finding.parameter else "",
+        f"<dt>Place</dt><dd>{_e(finding.url)}</dd>" if finding.local else f"<dt>Address</dt><dd>{_e(finding.method)} {_link(finding.url)}</dd>",
+        f"<dt>{'Rule' if finding.local else 'Parameter'}</dt><dd>{_e(finding.parameter)}</dd>" if finding.parameter else "",
         f"<dt>Certainty</dt><dd>{_e(finding.confidence)}</dd>",
         f"<dt>Type</dt><dd>{_e(finding.bug_class)}</dd>",
         f"<dt>Tested with</dt><dd>{branding.BRAND}</dd>",
@@ -148,6 +150,8 @@ def _coverage(stats: dict[str, Any]) -> str:
     skipped, limits, errors = stats.get("checks_skipped") or {}, stats.get("limits") or {}, stats.get("errors") or []
     if not stats.get("active", True):
         out.append("<p><strong>Safe mode:</strong> only harmless reading requests were sent. Injection, access control and similar attacks were not tested.</p>")
+    if stats.get("coverage"):
+        out.append("<p>What was read:</p><ul>" + "".join(f"<li>{_e(n)}</li>" for n in stats["coverage"]) + "</ul>")
     if stats.get("finished") is False:
         out.append("<p><strong>This scan stopped early.</strong> Some checks did not finish, so missing findings prove nothing.</p>")
     if stats.get("checks_run"):

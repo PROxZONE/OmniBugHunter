@@ -60,6 +60,42 @@ Add `--engine PATH` to score another checkout, for example an older version. `ow
 sudo python3 evals/external/run.py owasp --dir ~/ombh-bench --style name --scan-kwargs '{"depth": "deep"}'
 ```
 
+## Source code
+
+`ombh code` was measured on the source of two OWASP Benchmarks, on 2026-12-25. The files are only read, never run.
+
+| | Real flaws found | False alarms on safe pages |
+|---|---|---|
+| [Benchmark for Python](https://github.com/OWASP-Benchmark/BenchmarkPython), all 1,230 pages | **413 of 452 (91%)** | 85 of 778 (11%) |
+| [Benchmark for Java](https://github.com/OWASP-Benchmark/BenchmarkJava) 1.2, all 2,740 pages | **1,342 of 1,415 (95%)** | 291 of 1,325 (22%) |
+
+| Category | Python: found | Python: false alarms | Java: found | Java: false alarms |
+|---|---|---|---|---|
+| Command injection | 11 of 13 | 0 of 7 | 126 of 126 | 55 of 125 |
+| Code injection | 18 of 20 | 6 of 33 | | |
+| Weak encryption | | | 97 of 130 | 0 of 116 |
+| Deserialization | 18 of 18 | 12 of 36 | | |
+| Weak hash | 71 of 71 | 0 of 80 | 89 of 129 | 0 of 107 |
+| LDAP injection | 12 of 16 | 3 of 13 | 27 of 27 | 11 of 32 |
+| Path traversal | 44 of 65 | 14 of 103 | 133 of 133 | 53 of 135 |
+| Open redirect | 12 of 13 | 2 of 21 | | |
+| Secure cookie flag | 24 of 24 | 0 of 15 | 36 of 36 | 0 of 31 |
+| SQL injection | 5 of 5 | 0 of 11 | 272 of 272 | 92 of 232 |
+| Trust boundary | 17 of 18 | 6 of 19 | 83 of 83 | 18 of 43 |
+| Weak random numbers | 99 of 99 | 0 of 227 | 218 of 218 | 0 of 275 |
+| XPath injection | 46 of 51 | 27 of 135 | 15 of 15 | 13 of 20 |
+| Cross-site scripting | 28 of 31 | 8 of 58 | 246 of 246 | 49 of 209 |
+| XML external entities | 8 of 8 | 7 of 20 | | |
+
+- **Reading code gives more false alarms than the live scan, which had none.** Many "safe" pages of the benchmark are safe because of a calculation that a person has to follow, such as a condition that is never true. Use the live scan to prove what the code scan suspects.
+- **The rules were improved while looking at these pages and at other practice projects.** Expect a lower hit rate on code they have never seen.
+- Missed in Java: algorithm names that stand in a settings file.
+- `--sure` hides hints. For Python it then finds 340 of 452, with 77 false alarms.
+
+```bash
+python3 evals/external/run.py code --dir ~/ombh-bench       # about a minute, no root needed
+```
+
 ## Golden set
 
 `python3 evals/run_eval.py` starts the bundled OmniLab fixture (localhost only) and runs all active checks against it, scoring the output against `evals/golden.json` (41 expected findings + 3 negative controls).
@@ -67,7 +103,7 @@ sudo python3 evals/external/run.py owasp --dir ~/ombh-bench --style name --scan-
 Latest run on the repo:
 
 ```
-Eval: target=http://127.0.0.1:<port> active=True requests=4432 elapsed=50.51s
+Eval: target=http://127.0.0.1:<port> active=True requests=5077 elapsed=58.39s
 Golden cases: 41  TP=41  FN=0  FP=0
 Precision=1.000  Recall=1.000  F1=1.000  Controls passed=True
 ```
@@ -79,9 +115,9 @@ With a provider key, add `--llm openai:gpt-4o-mini` to also run AI triage over e
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -t .    # 239 tests, about 2 minutes, no network or API keys needed
+python3 -m unittest discover -s tests -t .    # 321 tests, about 4 minutes, no network or API keys needed
 # or, with pytest:
 python3 -m pytest -q
 ```
 
-Coverage: scope guard, CVSS scoring and redaction, provider request/response formats for OpenAI-compatible, Anthropic and Gemini, retry + fallback chain, cost caps, trace contents, an end-to-end agent round trip over real HTTP to a local mock LLM server, tool approval and scope enforcement, triage schema validation/retries, reports, CLI pipeline, business-logic findings, the government permission rules, server and service checks, scan history, a second practice site with a fixed twin that must stay quiet, the documentation itself and the full golden eval.
+Coverage: scope guard, CVSS scoring and redaction, provider request/response formats for OpenAI-compatible, Anthropic and Gemini, retry + fallback chain, cost caps, trace contents, an end-to-end agent round trip over real HTTP to a local mock LLM server, tool approval and scope enforcement, triage schema validation/retries, reports, CLI pipeline, business-logic findings, the government permission rules, server and service checks, scan history, two more practice sites with fixed twins that must stay quiet, the source code scanner with a wrong and a right example for every rule, the advisory database, the check of the own computer, the documentation itself and the full golden eval.

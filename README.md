@@ -4,23 +4,25 @@
 
 # OmniBugHunter
 
-**Security testing for websites, APIs, web servers and app servers. It proves what it reports, and it only runs with permission.**
+**Security testing for websites, APIs, servers, source code and Linux machines. It proves what it reports, and it only runs with permission.**
 
 [![CI](https://github.com/PROxZONE/OmniBugHunter/actions/workflows/ci.yml/badge.svg)](https://github.com/PROxZONE/OmniBugHunter/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
-[![Checks](https://img.shields.io/badge/checks-67-blueviolet.svg)](docs/CHECKS.md)
+[![Checks](https://img.shields.io/badge/checks-88-blueviolet.svg)](docs/CHECKS.md)
 [![Signatures](https://img.shields.io/badge/server%20signatures-208-ff69b4.svg)](docs/SERVERS.md)
 [![Providers](https://img.shields.io/badge/LLM%20providers-12-orange.svg)](docs/AI.md#providers)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](pyproject.toml)
 
-[Quickstart](#quickstart) · [What it finds](#what-it-finds) · [Government](docs/GOVERNMENT.md) · [Servers](docs/SERVERS.md) · [Benchmarks](docs/BENCHMARKS.md) · [AI agent](docs/AI.md) · [All docs](#documentation)
+[Quickstart](#quickstart) · [What it finds](#what-it-finds) · [Named bugs](docs/BUGS.md) · [Source code](docs/CODE.md) · [Government](docs/GOVERNMENT.md) · [Servers](docs/SERVERS.md) · [Benchmarks](docs/BENCHMARKS.md) · [AI agent](docs/AI.md) · [All docs](#documentation)
 
 </div>
 
 ---
 
-- **Finds real flaws.** 67 checks and 208 signatures: injection, access control, APIs, browser code, servers, open services, TLS, DNS and leaks.
+- **Finds real flaws.** 88 checks and 208 signatures: injection, access control, APIs, browser code, servers, open services, TLS, DNS and leaks.
+- **Front end and back end together.** `ombh scan --code` reads the source code too, and tests the addresses it finds there on the running site.
+- **Knows published bugs.** 104 famous bugs from Heartbleed to the XZ backdoor in a catalogue that says what finds them. One command downloads more than 295,000 advisories to compare your packages with, on your own computer.
 - **Proves them.** The server must solve a random calculation, call back, or show one test account the data of another. No AI is needed for this.
 - **Built for public bodies too.** Agencies can test their own systems at full depth. Outside researchers get the rules of 39 official programs and gentle limits.
 - **Safe by design.** Scope, speed, budget and approvals are enforced in code, not in a prompt.
@@ -39,6 +41,8 @@ These are vulnerable apps written by other people, with a published list of thei
 | The same benchmark, 452 safe look-alikes | 0 false alarms | **0 false alarms** |
 | DSVW, a vulnerable web app | 8 of 19 | **18 of 19** |
 | VAmPI, a vulnerable REST API | 2 of 8 | **8 of 8** |
+| Source code of the OWASP Benchmark for Python, 452 real flaws | no code scanner | **413 found (91%)**, 11% false alarms |
+| Source code of the OWASP Benchmark for Java, 1,415 real flaws | no code scanner | **1,342 found (95%)**, 22% false alarms |
 
 No scanner finds every bug, and this one does not either. The engine was improved while looking at these apps, so expect less on an app it has never seen. [docs/BENCHMARKS.md](docs/BENCHMARKS.md) lists what is still missed and how to repeat the test.
 
@@ -67,6 +71,16 @@ ombh scan --scope scope.json                                   # look only
 ombh scan --scope scope.json --active --html report.html       # the normal test
 ```
 
+**Test the front end, the back end and the machine:**
+
+```bash
+ombh intel update --advisories                                 # once: all published package problems
+ombh scan --scope scope.json --active --code ./my-project --html report.html   # running site and source code
+ombh code ./my-project --html code.html                        # source code only, needs no running site
+ombh host --html host.html                                     # this Linux machine: packages, processor, settings
+ombh bugs show heartbleed                                      # what finds a certain bug?
+```
+
 **Let an AI agent dig deeper** (needs a key from one provider, or a local Ollama model):
 
 ```bash
@@ -89,17 +103,21 @@ One HTML file that works offline, on a phone and in print. Also available: Markd
 
 | Topic | Examples |
 |---|---|
-| **Injection** | SQL (error, boolean-blind, UNION, time and out-of-band, across a dozen databases), NoSQL, OS commands, code, templates, XSS (reflected, stored, DOM), path traversal, XXE, XPath, LDAP, XSLT, SSI/ESI, Log4Shell, AI chat prompts |
+| **Injection** | SQL (error, boolean-blind, UNION, time, out-of-band and second-order, across a dozen databases), NoSQL, OS commands, code, templates, XSS (reflected, stored, DOM), path traversal, XXE, XPath, LDAP, XSLT, SSI/ESI, Log4Shell, Shellshock, Struts, Spring4Shell |
 | **Access control** | One user reads or changes another user's data, hidden admin fields, missing login, ways around a 403 page |
-| **Login and tokens** | JWT (unsigned, guessable key, algorithm confusion), session fixation, user enumeration, password-reset poisoning, CSRF, WebSocket hijacking |
+| **Login and tokens** | JWT (unsigned, guessable key, algorithm confusion), OAuth, SAML signature wrapping, second factor, padding oracle, guessable sessions, session fixation, user enumeration, password-reset poisoning, CSRF, WebSocket hijacking |
 | **APIs** | OpenAPI and GraphQL discovery, schema exposure, unlimited batches, JSONP, CORS |
-| **Business logic** | Changed prices, amounts and currencies, duplicate fields, race conditions |
-| **Web and app servers** | 49 products with versions, open consoles (Tomcat, JBoss, WebLogic, Jenkins, Kubernetes), debug pages, TLS |
+| **Business logic** | Changed prices, amounts and currencies, duplicate fields, race conditions, skipped steps, requests that work twice |
+| **Browser code** | DOM XSS, prototype pollution, `postMessage`, DOM clobbering, old libraries |
+| **AI applications** | Prompt injection by chat and through stored documents, tools that follow foreign orders, answers that run as script |
+| **Web and app servers** | 49 products with versions, open consoles (Tomcat, JBoss, WebLogic, Jenkins, Kubernetes), debug pages, request smuggling, TLS with Heartbleed, POODLE, DROWN, ROBOT and others |
 | **Network and names** | Open databases and admin services on listed ports, subdomain takeover, SPF, DMARC, DNSSEC |
 | **Leaks** | Source code, backups, `.env`, private keys, tokens in JavaScript, personal data, stack traces |
+| **Source code** (`ombh code`) | Paths from user input to dangerous calls in 7 languages, memory mistakes in C and C++, secrets, weak cryptography, races, vulnerable and malicious packages, build pipelines, Docker, Kubernetes, Terraform ([details](docs/CODE.md)) |
+| **This computer** (`ombh host`) | Missing security updates, Spectre and other processor flaws, ways out of a container, unsafe settings |
 | **Languages** | Python, PHP, Ruby, ASP.NET, classic ASP, Java, Node.js, Go, Perl, with Rails, Laravel, Spring and more |
 
-The full list, with risk level and CWE, is in [docs/CHECKS.md](docs/CHECKS.md).
+The full list, with risk level and CWE, is in [docs/CHECKS.md](docs/CHECKS.md). [docs/BUGS.md](docs/BUGS.md) says for 104 named bugs and 90 classes of mistakes how sure the result is, and which ones no software can test.
 
 ## For government agencies
 
@@ -131,7 +149,8 @@ Read [docs/GOVERNMENT.md](docs/GOVERNMENT.md) first. It has a checklist for agen
 - **30 payload sets** curated from PayloadsAllTheThings, which can grow with a local copy: `ombh payloads` ([details](docs/CHECKS.md#payload-library))
 - **79 security resource lists** from Awesome-Hacking, mapped to checks: `ombh resources` ([catalog](docs/RESOURCES.md))
 - **Templates:** your own, or simple nuclei HTTP templates: `ombh templates import` ([details](docs/SERVERS.md#own-templates))
-- **Two practice sites** with a golden test set: `ombh lab`, `ombh eval`
+- **Three practice sites** (shop, public agency, named bugs) with a golden test set: `ombh lab`, `ombh eval`
+- **A test plan from the catalogue:** `ombh bugs matrix --csv plan.csv` multiplies every class of mistake by the kinds of systems it occurs in
 - **Workspace and health check:** `ombh init`, `ombh doctor`
 
 ## Compared with Claude-BugHunter
@@ -140,8 +159,8 @@ Read [docs/GOVERNMENT.md](docs/GOVERNMENT.md) first. It has a checklist for agen
 
 | | Claude-BugHunter | OmniBugHunter |
 |---|---|---|
-| Main idea | 88 skills and 17 commands that guide an AI, plus a Python engine | 67 checks that run by themselves, plus an optional AI agent |
-| Knowledge base | 681 patterns from disclosed reports | 208 server signatures, 200 defensive playbooks, CISA and retire.js data |
+| Main idea | 88 skills and 17 commands that guide an AI, plus a Python engine | 88 checks that run by themselves, a source code scanner, plus an optional AI agent |
+| Knowledge base | 681 patterns from disclosed reports | 208 server signatures, 200 defensive playbooks, 194 catalogue entries, published advisories, CISA and retire.js data |
 | AI models | AI coding tools such as Claude Code | 12 providers, or none |
 | Government | Listed as open in its roadmap | Permission gate, 39 programs, own-system mode, NIST and OWASP counts |
 | Report platforms | Works with HackerOne through an MCP server | Writes a HackerOne text. You submit it yourself |
@@ -154,6 +173,8 @@ If you hunt with Claude Code and want written know-how from past reports, theirs
 | Page | Content |
 |---|---|
 | [CHECKS.md](docs/CHECKS.md) | Every check, how findings are proved, depth, languages, payloads |
+| [BUGS.md](docs/BUGS.md) | Named bugs and classes: what finds them, how sure, what cannot be tested; published advisories |
+| [CODE.md](docs/CODE.md) | Source code scanner, front end and back end together, checking a computer |
 | [GOVERNMENT.md](docs/GOVERNMENT.md) | Own systems, disclosure programs, checklist |
 | [SERVERS.md](docs/SERVERS.md) | Web servers, app servers, open services, TLS, templates |
 | [CONFIGURATION.md](docs/CONFIGURATION.md) | Scope file and recipe file |
@@ -169,6 +190,7 @@ If you hunt with Claude Code and want written know-how from past reports, theirs
 
 - OmniBugHunter does **not** perform credential cracking, password brute force, default-credential guessing, DDoS or destructive requests. Authentication checks are bounded (a few requests) and use credentials you configure.
 - Findings are leads. Check each one by hand, and follow the program's disclosure rules before you submit it.
+- **No program finds all bugs.** Radio, chip and device firmware bugs and unknown bugs inside browser engines are outside its reach. [BUGS.md](docs/BUGS.md) names them.
 - It does not run a browser. Pages that are built completely by JavaScript are read as code, so some of their flaws are missed.
 - Business rules, unusual workflows and chains of small flaws still need a person.
 - A clean report means "nothing found with these checks", not "secure".

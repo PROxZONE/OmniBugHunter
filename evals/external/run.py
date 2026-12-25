@@ -3,6 +3,7 @@
 
     python3 evals/external/run.py setup --dir ~/ombh-bench      # download the apps (once)
     sudo python3 evals/external/run.py owasp --dir ~/ombh-bench  # or: dsvw, vampi, all
+    python3 evals/external/run.py code --dir ~/ombh-bench        # source code scanner, OWASP Benchmark for Python and Java
 
 The apps are dangerous on purpose, so they run as the user "nobody" inside their own network and
 mount namespace: they reach nothing but themselves. That needs Linux and root. ``--engine`` scores
@@ -37,6 +38,8 @@ APPS = {
         ],
     ),
 }
+# for "code": read by the source code scanner, never started
+SOURCES = {"owasp": APPS["owasp"][:2], "owasp-java": ("https://github.com/OWASP-Benchmark/BenchmarkJava", "86d670ff5ef683a73ba81926c7ba69412e77d364")}
 
 
 def setup(folder: Path, names: list[str]) -> None:
@@ -68,13 +71,27 @@ def score(folder: Path, name: str, engine: Path, extra: list[str]) -> int:
     return subprocess.call(command)
 
 
+def code(folder: Path, engine: Path) -> int:
+    """The source code scanner only reads files, so it needs neither root nor the sandbox."""
+    results = []
+    for name, (url, commit) in SOURCES.items():
+        target = folder / name
+        if not target.exists():
+            subprocess.run(["git", "clone", "--quiet", url, str(target)], check=True)
+            subprocess.run(["git", "-C", str(target), "checkout", "--quiet", commit], check=True)
+        results.append(subprocess.call([sys.executable, str(HERE / "code_benchmark.py"), "--benchmark", str(target), "--engine", str(engine)]))
+    return max(results)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("action", choices=["setup", "all", *APPS])
+    parser.add_argument("action", choices=["setup", "all", "code", *APPS])
     parser.add_argument("--dir", required=True, help="folder for the downloaded apps and the results")
     parser.add_argument("--engine", default=str(REPO), help="OmniBugHunter checkout to score (default: this one)")
     args, extra = parser.parse_known_args()
     folder, engine = Path(args.dir).expanduser().resolve(), Path(args.engine).expanduser().resolve()
+    if args.action == "code":
+        return code(folder, engine)
     if args.action == "setup":
         setup(folder, list(APPS))
         return 0

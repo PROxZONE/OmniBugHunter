@@ -416,21 +416,25 @@ RECIPE = {
 IDENTITIES = {n: {"username": n, "headers": {"X-Session": f"token-{n}"}} for n in ("alice", "bob")}
 
 
-def write_config(folder: str, host: str = "127.0.0.1", port: int = 8765) -> list[Path]:
-    """Scope and recipe that fit this practice site. Existing files are kept."""
+def write_files(folder: str | Path, address: str, name: str, note: str, identities: dict, recipe: dict) -> list[Path]:
+    """Write scope.json and recipe.json. Existing files are kept."""
     scope = {
-        "engagement": "practice-agency", "targets": [f"http://{host}:{port}"], "authorized": True,
-        "authorization_note": "OmniLab Agency, my own practice site on this computer", "allow_local": True,
-        "max_rps": 200, "max_requests": 20000, "identities": IDENTITIES,
+        "engagement": name, "targets": [address], "authorized": True, "authorization_note": note, "allow_local": True,
+        "max_rps": 200, "max_requests": 20000, "identities": identities,
     }
     written = []
-    for name, data in (("scope.json", scope), ("recipe.json", RECIPE)):
-        path = Path(folder) / name
+    for file, data in (("scope.json", scope), ("recipe.json", recipe)):
+        path = Path(folder) / file
         path.parent.mkdir(parents=True, exist_ok=True)
         if not path.exists():
             path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
             written.append(path)
     return written
+
+
+def write_config(folder: str | Path, host: str = "127.0.0.1", port: int = 8765) -> list[Path]:
+    """Scope and recipe that fit this practice site. Existing files are kept."""
+    return write_files(folder, f"http://{host}:{port}", "practice-agency", "OmniLab Agency, my own practice site on this computer", IDENTITIES, RECIPE)
 
 
 def run_agency(host: str = "127.0.0.1", port: int = 8765, safe: bool = False) -> None:

@@ -329,6 +329,9 @@ def discover(ctx: ScanContext, max_pages: int = MAX_PAGES) -> DiscoveryResult:
     seeds = [ctx.base_url, *[urljoin(ctx.base_url, s) for s in ctx.recipe.get("seeds", [])]]
     seeds += crawler.read_robots()
     crawler.crawl(seeds, crawler.max_pages)
+    if ctx.recipe.get("code_seeds"):  # pages named in the source code, after the ones the site links to
+        known = {_page_key(p) for p in crawler.result.pages}
+        crawler.crawl([u for u in (urljoin(ctx.base_url, s) for s in ctx.recipe["code_seeds"]) if _page_key(u) not in known], crawler.max_pages)
     crawler.read_specs()
     crawler.read_api()
     # Logged-in crawls show pages a visitor cannot reach and feed the access-control checks.

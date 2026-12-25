@@ -80,6 +80,35 @@ class EchoSite(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+class StrippingSite(EchoSite):
+    """Removes special characters and repeats the rest, so the marker shows up without any database."""
+
+    strip = r"[^\w ]"
+
+    def do_GET(self):
+        q = parse_qs(urlsplit(self.path).query, keep_blank_values=True).get("q", [""])[0]
+        body = f"<p>You searched for: {re.sub(self.strip, '', q)}</p>".encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class FilteredSite(EchoSite):
+    """A request filter refuses UNION. Its page must not pass for an accepted query."""
+
+    def do_GET(self):
+        q = parse_qs(urlsplit(self.path).query, keep_blank_values=True).get("q", [""])[0]
+        refused = "union" in q.lower()
+        body = f"<p>Request refused, your text: {q.replace(chr(39), '')}</p>".encode() if refused else f"<p>widget {len(q)}</p>".encode()
+        self.send_response(403 if refused else 200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
 class Server:
     def __init__(self, handler):
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -115,6 +144,13 @@ class SqliTests(unittest.TestCase):
         self.addCleanup(srv.close)
         result = _scan(srv.base)
         self.assertEqual([f.title for f in result.findings if "union-based" in f.tags], [])
+
+    def test_changed_reflection_and_block_pages_are_not_union(self):
+        for site in (StrippingSite, FilteredSite):
+            with self.subTest(site=site.__name__):
+                srv = Server(site)
+                self.addCleanup(srv.close)
+                self.assertEqual([f.title for f in _scan(srv.base).findings], [])
 
 
 class OobSite(BaseHTTPRequestHandler):
