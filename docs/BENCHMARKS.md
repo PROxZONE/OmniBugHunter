@@ -2,6 +2,11 @@
 
 A scanner should be measured on apps that its authors did not write. These three are vulnerable on purpose and come with a list of their flaws. Results from 2026-12-25, on a machine with 4 processor cores.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/benchmarks-dark.png">
+  <img alt="Bar chart of the share of known flaws found, now and before the engine was rebuilt. The tables on this page have the same numbers" src="../assets/benchmarks-light.png">
+</picture>
+
 | App | What it is | Before | Now | False alarms now |
 |---|---|---|---|---|
 | [OWASP Benchmark for Python](https://github.com/OWASP-Benchmark/BenchmarkPython) | 716 of its 1230 test pages: 264 with a real flaw, 452 safe look-alikes | 30 of 264 | **221 of 264** | **0 of 452** |

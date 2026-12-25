@@ -10,7 +10,14 @@ ombh bugs coverage --compare my-list.csv   # look up every row of your own bug l
 ombh bugs matrix --csv plan.csv        # every class in every kind of system, as a test plan
 ```
 
+![Terminal: ombh bugs show log4shell and the start of ombh bugs list](../assets/terminal-bugs.png)
+
 ## How much is covered
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/coverage-dark.png">
+  <img alt="Two bars with the numbers of the table below" src="../assets/coverage-light.png">
+</picture>
 
 | | Proof | Likely | Hint | Cannot be tested | Together |
 |---|---|---|---|---|---|

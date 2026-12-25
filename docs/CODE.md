@@ -9,6 +9,8 @@ ombh code ./my-project --html code.html
 ombh code ./my-project --sure --fail-on high --sarif code.sarif     # in a build pipeline
 ```
 
+![Terminal: ombh code lists eleven findings in a small shop, each with file, line and the text of the line](../assets/terminal-code.png)
+
 ### Back end and front end in one scan
 
 ```bash
@@ -37,6 +39,11 @@ Languages with path following: Python, JavaScript and TypeScript, PHP, Java and 
 
 ### Reading the result
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/report-code-dark.png">
+  <img alt="HTML report of the scan above: findings by risk level, and a table with problem, place and fix" src="../assets/report-code-light.png">
+</picture>
+
 Each finding names file and line, the text of the line, where the value came from, and the fix. `likely` means that a path or a clear mistake was found. `heuristic` is a hint; `--sure` hides those.
 
 Switch off a finding that you checked, with a comment on the same line or the line above:
@@ -55,6 +62,8 @@ The report counts how many were switched off. Tests and examples are skipped unl
 ombh intel update --system      # once, and again every few days
 ombh host --html host.html
 ```
+
+![Terminal: ombh host lists installed packages with published security problems and the version that fixes them](../assets/terminal-host.png)
 
 | Part | What is read |
 |---|---|
