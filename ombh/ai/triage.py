@@ -37,6 +37,8 @@ class GateResult:
 
 
 def _check_in_scope(finding: Finding, scope: Any) -> tuple[bool, str]:
+    if finding.local:
+        return True, ""
     if scope is None:
         return False, "no scope policy supplied to verify the finding URL"
     try:

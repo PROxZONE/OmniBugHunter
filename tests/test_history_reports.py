@@ -89,6 +89,16 @@ class StandardsTests(unittest.TestCase):
             self.assertRegex(refs["owasp"], r"^A\d\d:2025 ")
             self.assertTrue(refs["nist"])
 
+    def test_kinds_of_the_new_scanners_have_their_own_rule(self):
+        areas = {name.split(".")[0] for name in compliance._RULES}
+        for folder in ("code", "scanner"):
+            for path in (Path(compliance.__file__).parent / folder).glob("*.py"):
+                for name in re.findall(r'(?:bug_class=|bug_class = )"([a-z_]+)\.', path.read_text(encoding="utf-8")):
+                    with self.subTest(file=path.name, area=name):
+                        self.assertIn(name, areas | {"process"})
+        for name in compliance._RULES:
+            self.assertTrue(compliance.references(name)["nist"], name)
+
     def test_known_places(self):
         self.assertTrue(compliance.references("injection.sql")["owasp"].startswith("A05"))
         self.assertTrue(compliance.references("access_control.idor")["owasp_api"].startswith("API1"))

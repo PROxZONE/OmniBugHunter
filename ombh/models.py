@@ -124,6 +124,9 @@ class Evidence:
         return asdict(self)
 
 
+LOCAL = frozenset({"CODE", "HOST", "PACKAGE"})  # "methods" of findings in files, on this computer and in packages
+
+
 @dataclass
 class Finding:
     title: str
@@ -153,7 +156,7 @@ class Finding:
             self.created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         if not self.id:
             key = f"{self.bug_class}|{self.method.upper()}|{self.url}|{self.parameter}"
-            self.id = hashlib.sha1(key.encode()).hexdigest()[:12]
+            self.id = hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()[:12]
         if self.cvss_vector and not self.cvss_score:
             try:
                 self.cvss_score, sev = cvss31_score(self.cvss_vector)
@@ -162,6 +165,11 @@ class Finding:
             except ValueError:
                 pass
         self.severity = Severity(self.severity).value
+
+    @property
+    def local(self) -> bool:
+        """Found without a web request: in source code, on this computer or in a list of packages."""
+        return self.method in LOCAL
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

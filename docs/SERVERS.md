@@ -43,6 +43,10 @@ Without `ports`, only the port of the target is touched. `"common"` is a built-i
 
 **Encryption** (`tls`): certificate problems and expiry, SSL 3.0, TLS 1.0 and 1.1, weak ciphers, missing redirect to HTTPS.
 
+**Attacks with a name** (`tls_attacks`, `shellshock`, `struts_ognl`, `spring4shell`, `text4shell`, `log4shell`, `smuggling`): Heartbleed, POODLE, BEAST, DROWN, FREAK, Logjam, ROBOT, CRIME, ROCA keys, unsafe renegotiation, Shellshock, the Struts bugs of the Equifax breach, Spring4Shell, Text4Shell, Log4Shell and request smuggling. Each test is harmless: a calculation, a length or a waiting time. The full list is in [BUGS.md](BUGS.md).
+
+**Filters** (`request_filter`): when a web application firewall stands in front of the site, the report says that "nothing found" may only mean "blocked". Let the tester's address through, or test a copy without the filter. The SQL, XSS, redirect and path checks also try a few other spellings of the same harmless test. If one gets through, the report says that the filter hides the bug but does not fix it. The scanner does not change its address or its speed to stay unnoticed.
+
 **Names and mail** (`domain`, `takeover`): SPF, DMARC, MTA-STS, DNSSEC, CAA, open zone transfers and names that point to a service nobody owns any more.
 
 ## Own templates
@@ -61,6 +65,7 @@ Templates that send attack traffic, guess passwords or need nuclei's own express
 ```bash
 ombh intel status            # date of the bundled data
 ombh intel update            # download the current CISA list and JavaScript library data
+ombh intel update --nvd 2002-2026   # all critical problems of server products, by version
 ombh intel search tomcat
 ```
 

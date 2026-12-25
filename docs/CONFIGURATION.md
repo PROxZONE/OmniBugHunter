@@ -107,7 +107,14 @@ The sections above still work the same way. These were added:
 | `endpoints` | `[{"url": "/api/search", "method": "POST", "json": {"q": "a"}}]` | Requests that links and forms do not show. Also: `params` (query or form values), `headers`, `cookies`, `path_params`, `identity` |
 | `upload` | `[{"url": "/upload", "field": "file"}]` | `file_upload` (needs `--intrusive`) |
 | `password_reset` | `{"url": "/forgot", "form": {"email": "my-test-account@example.org"}}` | `reset_poisoning` (needs `--intrusive`). Use your own test account |
-| `llm` | `[{"url": "/assistant", "field": "message"}]` | `llm_injection` |
+| `llm` | `[{"url": "/assistant", "field": "message", "page": "/chat"}]` | `llm_injection`, `llm_output`. `page` (optional) shows earlier answers |
+| `rag` | `[{"store": {"url": "/kb/add", "field": "text"}, "ask": {"url": "/kb/ask", "field": "question"}}]` | `rag_injection`: an address that adds a document, and one that asks about documents. Optional `cleanup` |
+| `oauth` | `["/oauth/authorize?client_id=..."]` | `oauth`: login addresses that no page links to |
+| `saml` | `[{"url": "/saml/acs", "response": "<base64>", "other_user": "bob", "check": "/account"}]` | `saml`: a login message of your own test account, and a second test user |
+| `mfa` | `[{"url": "/mfa", "field": "code", "identity": "half", "protected": "/account", "marker": "Balance"}]` | `mfa`: `identity` has only passed the password step. At most 10 wrong codes are sent |
+| `workflow` | `[{"name": "order", "identity": "alice", "once": true, "reset": [...], "steps": [{"url": "/cart", "json": {}}, {"name": "payment", "url": "/pay", "json": {}, "required": true}, {"url": "/finish", "json": {}}]}]` | `workflow`: skips `required` steps, repeats the last request when `once` is true, and uses a step with `"discount": true` twice |
+| `internal` | `true` | `dns_rebinding`: this public address shows an internal site |
+| `code_seeds`, `code_endpoints` | written by `ombh code --recipe-out` | Addresses that were found in the source code |
 | `websocket` | `["/ws"]` | `websocket_origin` |
 | `xxe` | `{"endpoints": ["/api/import"]}` | `xxe` |
 | `path_traversal_params` | `["doc"]` | Extra parameter names for `path_traversal` |

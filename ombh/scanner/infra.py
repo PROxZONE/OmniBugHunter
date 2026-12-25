@@ -11,10 +11,12 @@ import struct
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Iterable
 from urllib.parse import urlsplit
 
 from .. import intel
 from ..http import Response
+from ..intel.advisories import CPE, Advisories
 from ..models import Finding
 from .base import Check, ScanContext, register
 from .versions import in_range
@@ -65,6 +67,9 @@ class ServerSoftwareCheck(Check):
     def run(self, ctx: ScanContext) -> list[Finding]:
         products = intel.load("servers").get("products", {})
         findings = []
+        with Advisories() as data:
+            for key, (version, url) in fingerprint(ctx).items():
+                findings += self._published(data, products[key], version, url)
         for key, (version, url) in fingerprint(ctx).items():
             ctx.discovery.technologies[key] = version or ctx.discovery.technologies.get(key, "")
             product = products[key]
@@ -83,6 +88,25 @@ class ServerSoftwareCheck(Check):
                 if known:
                     findings.append(self._review(product["name"], version, url, known))
         return findings
+
+    def _published(self, data: Advisories, product: dict, version: str, url: str) -> list[Finding]:
+        """Everything the National Vulnerability Database lists for this version (after: ombh intel update --nvd)."""
+        if version.count(".") < 1 or not data.db:
+            return []
+        hand_picked = {row[2] for row in product["vulns"]}
+        hits = {h.id: h for name in product.get("cpe", []) for h in data.check(CPE, name, version) if h.id not in hand_picked}
+        if not hits:
+            return []
+        rows = sorted(hits.values(), key=lambda h: (-h.score, h.id))
+        exploited = [h.id for h in rows if intel.exploited(h.id)]
+        return [Finding(
+            title=f"{product['name']} {version}: {len(rows)} more published problem{'s' if len(rows) != 1 else ''} in the National Vulnerability Database",
+            bug_class="component.published_problems", severity=rows[0].severity, url=url, parameter=f"{product['name']} {version}", confidence="heuristic",
+            description=f"The server reports {product['name']} {version}. These problems are published for that version number. Many need a certain module or setting, and Linux distributions fix bugs without changing the number, so check each of them.",
+            impact="Attack programs may be public." + (f" CISA lists {', '.join(exploited[:10])} as used in real attacks." if exploited else ""),
+            remediation=f"Update {product['name']} to the newest supported version.", cwe="CWE-1395",
+            evidence=[{"notes": "\n".join(f"{h.id} ({h.severity}, {h.score}): {h.title}" for h in rows[:25])}], tags=["component", *[h.id.lower() for h in rows[:25]]],
+        )]
 
     def _vulnerable(self, name: str, version: str, url: str, hits: list) -> Finding:
         order = ("low", "medium", "high", "critical")
@@ -222,8 +246,9 @@ def _mongo_probe(host: str, port: int, timeout: float) -> tuple[bool, bool]:
 def _tls_web(host: str, port: int, timeout: float) -> bool | None:
     """Whether the port speaks TLS (True), plain text (False) or is closed (None)."""
     context = ssl.create_default_context()
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE
+    # Only asks whether the port speaks TLS; nothing secret is sent.
+    context.check_hostname = False  # ombh: ignore[tls-verify-off]
+    context.verify_mode = ssl.CERT_NONE  # ombh: ignore[tls-verify-off]
     try:
         with socket.create_connection((host, port), timeout=timeout) as raw, context.wrap_socket(raw, server_hostname=host):
             return True
@@ -231,6 +256,39 @@ def _tls_web(host: str, port: int, timeout: float) -> bool | None:
         return False
     except OSError:
         return None
+
+
+def smb_dialects(host: str, port: int, timeout: float) -> tuple[bool, bool]:
+    """(accepts SMB 1, offers SMB 3.1.1 compression). Only the greeting is exchanged, no login and no file access."""
+    old = b"\xffSMB\x72" + bytes(4) + b"\x18\x01\x28" + bytes(12) + b"\0\0\xff\xfe\0\0\0\0" + b"\0" + struct.pack("<H", 12) + b"\x02NT LM 0.12\0"
+    answer = _talk(host, port, struct.pack(">I", len(old)) + old, timeout) or b""
+    version_one = answer[4:9] == b"\xffSMB\x72" and len(answer) >= 39 and answer[37:39] != b"\xff\xff"
+    contexts = struct.pack("<HHI", 1, 38, 0) + struct.pack("<HHH", 1, 32, 1) + secrets.token_bytes(32) + b"\0\0" + struct.pack("<HHI", 3, 10, 0) + struct.pack("<HHIH", 1, 0, 0, 1)
+    header = b"\xfeSMB" + struct.pack("<HHIHHIIQIIQ", 64, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0) + bytes(16)
+    body = struct.pack("<HHHHI", 36, 1, 1, 0, 0x7F) + secrets.token_bytes(16) + struct.pack("<IHH", 104, 2, 0) + struct.pack("<H", 0x0311) + b"\0\0"
+    new = header + body + contexts
+    answer = _talk(host, port, struct.pack(">I", len(new)) + new, timeout) or b""
+    compression = False
+    if answer[4:8] == b"\xfeSMB" and len(answer) >= 136 and answer[72:74] == b"\x11\x03":
+        count, at = struct.unpack("<H", answer[74:76])[0], 4 + struct.unpack("<I", answer[128:132])[0]
+        for _ in range(count):
+            if at + 8 > len(answer):
+                break
+            kind, size = struct.unpack("<HH", answer[at : at + 4])
+            data = answer[at + 8 : at + 8 + size]
+            compression = compression or (kind == 3 and len(data) >= 10 and data[8:10] != b"\0\0")
+            at += 8 + size + (-size % 8)
+    return version_one, compression
+
+
+def rdp_without_nla(host: str, port: int, timeout: float) -> bool:
+    """Whether remote desktop talks to clients that do not log in first (network level authentication is off)."""
+    answer = _talk(host, port, bytes.fromhex("030000130ee000000000000100080001000000"), timeout) or b""
+    if len(answer) < 11 or answer[0] != 3 or answer[5] != 0xD0:
+        return False
+    if len(answer) < 19:
+        return True  # very old server: it does not know the question
+    return answer[11] == 2 or (answer[11] == 3 and answer[15] == 2)  # 2 = TLS is not used here
 
 
 def is_public(host: str) -> bool:
@@ -247,7 +305,7 @@ class ServiceCheck(Check):
     risk = "active"
     needs = ("network",)
     order = 15  # before the web checks, so consoles on other ports are tested too
-    description = "Services on the ports listed in the scope file: web and app servers, databases, caches, remote administration (asks harmless questions only)"
+    description = "Services on the ports listed in the scope file: web and app servers, databases, caches, remote administration, versions in greetings, SMB 1 and remote desktop without NLA (asks harmless questions only)"
 
     def run(self, ctx: ScanContext) -> list[Finding]:
         ports = ctx.guard.policy.port_list()
@@ -270,7 +328,51 @@ class ServiceCheck(Check):
             finding = self._finding(host, service, public)
             if finding:
                 findings.append(finding)
+            findings += self._version(host, service) + self._protocol(ctx, host, service)
         return findings
+
+    def _version(self, host: str, service: Service) -> list[Finding]:
+        """Known holes by the version in the greeting."""
+        out = []
+        for product in intel.load("servers").get("services", []):
+            match = re.search(product["banner"], service.banner, re.I) if product["kind"] == service.kind else None
+            hits = [v for v in product["vulns"] if match and in_range(match.group(1), v[0], v[1])]
+            if not hits or not match:
+                continue
+            packaged = re.search(r"ubuntu|debian|deb\d|\bel\d|raspbian|freebsd", service.banner, re.I)
+            text = "; ".join(f"{cve}: {what}" + (" (used in real attacks)" if intel.exploited(cve) else "") for _, _, cve, _, what in hits)
+            worst = max((h[3] for h in hits), key=("low", "medium", "high", "critical").index)
+            out.append(Finding(
+                title=f"{product['name']} {match.group(1)} on port {service.port} has known vulnerabilities", bug_class="component.vulnerable_server", severity="medium" if packaged and worst != "medium" else worst,
+                url=f"tcp://{host}:{service.port}", method="TCP", parameter=f"{product['name']} {match.group(1)}", confidence="heuristic" if packaged else "likely",
+                description=f"The greeting is: {service.banner[:200]}. By version number it is affected by: {text}." + (" This is a package of a Linux distribution. Those often contain the fix without a new number, so check the installed package." if packaged else ""),
+                impact="Attack programs for old server versions are public.", remediation=f"Update {product['name']} to the newest supported version.", cwe="CWE-1395", evidence=[{"notes": f"greeting on port {service.port}: {service.banner[:300]}"}], tags=["network", "component", *[h[2].lower() for h in hits]],
+            ))
+        return out
+
+    @staticmethod
+    def _protocol(ctx: ScanContext, host: str, service: Service) -> list[Finding]:
+        """Old dialects that famous worms needed."""
+        found: list[tuple[str, str, str, str, str, str, list[str]]] = []
+        timeout = min(ctx.guard.policy.timeout, 3.0)
+        if service.kind == "smb" and service.port == 445 or ctx.deep and service.kind == "unknown":
+            ctx.guard.acquire()
+            ctx.guard.acquire()
+            old, compression = smb_dialects(host, service.port, timeout)
+            if old:
+                found.append(("smb1", "high", "confirmed", "SMB version 1 is on (EternalBlue, WannaCry, NotPetya and SambaCry used it)", "The server agreed to speak SMB 1. Whether the 2017 patch (MS17-010) is installed cannot be seen from outside.",
+                              "Turn off SMB 1, install MS17-010 and close port 445 towards other networks.", ["eternalblue", "cve-2017-0144"]))
+            if compression:
+                found.append(("smb3-compression", "medium", "heuristic", "SMB 3.1.1 compression is on: check for the SMBGhost patch", "The server offers compression, the function with the SMBGhost hole (CVE-2020-0796). Patched servers offer it too.", "Install the March 2020 update (KB4551762) or newer on Windows 10 and Server 1903/1909.", ["smbghost", "cve-2020-0796"]))
+        if service.kind == "rdp" or ctx.deep and service.kind == "unknown":
+            ctx.guard.acquire()
+            if rdp_without_nla(host, service.port, timeout):
+                found.append(("rdp-nla", "medium", "confirmed", "Remote desktop talks to anyone before login (NLA is off)", "Network level authentication is not required. On old Windows versions without the 2019 patch this is what BlueKeep (CVE-2019-0708) needs.", "Require network level authentication, install all updates, and allow remote desktop only through a VPN.", ["bluekeep", "cve-2019-0708"]))
+        return [
+            Finding(title=f"{title} on port {service.port}", bug_class="exposure.old_protocol", severity=severity, url=f"tcp://{host}:{service.port}", method="TCP", parameter=key, confidence=confidence, description=text,
+                    impact="Worms spread through these services without any login.", remediation=fix, cwe="CWE-1395" if confidence == "heuristic" else "CWE-477", evidence=[{"notes": text}], tags=["network", *tags])
+            for key, severity, confidence, title, text, fix, tags in found
+        ]
 
     def _identify(self, ctx: ScanContext, host: str, port: int) -> Service | None:
         guard = ctx.guard
@@ -358,14 +460,17 @@ def _printable(text: str) -> str:
 _VERSIONS = {"SSL 3.0": 0x0300, "TLS 1.0": 0x0301, "TLS 1.1": 0x0302}
 _ALL_CIPHERS = [0xC014, 0xC00A, 0x0039, 0x0035, 0xC013, 0xC009, 0x0033, 0x002F, 0xC012, 0xC008, 0x0016, 0x000A, 0x0005, 0x0004, 0xC011]
 _WEAK = {
-    "RC4": [0x0005, 0x0004, 0xC011, 0xC007], "3DES": [0x000A, 0x0016, 0xC012, 0xC008], "NULL (no encryption)": [0x0001, 0x0002, 0x003B, 0xC010, 0xC006],
-    "EXPORT (broken on purpose)": [0x0003, 0x0006, 0x0008, 0x0014, 0x0062], "anonymous (no certificate)": [0x0018, 0x0034, 0x003A, 0x00A6, 0x00A7, 0xC018],
+    "RC4 (Bar Mitzvah)": [0x0005, 0x0004, 0xC011, 0xC007], "3DES (SWEET32)": [0x000A, 0x0016, 0xC012, 0xC008], "NULL (no encryption)": [0x0001, 0x0002, 0x003B, 0xC010, 0xC006],
+    "EXPORT (FREAK, broken on purpose)": [0x0003, 0x0006, 0x0008, 0x0014, 0x0062], "anonymous (no certificate)": [0x0018, 0x0034, 0x003A, 0x00A6, 0x00A7, 0xC018],
 }
+# Names under which these problems became known, so a report can be searched for them.
+_NAMED = {"SSL 3.0": ("poodle", "cve-2014-3566"), "TLS 1.0": ("beast", "cve-2011-3389"), "RC4": ("bar-mitzvah", "cve-2015-2808"), "3DES": ("sweet32", "cve-2016-2183"), "EXPORT": ("freak", "cve-2015-0204")}
 
 
-def client_hello(host: str, version: int, ciphers: list[int]) -> bytes:
+def client_hello(host: str, version: int, ciphers: list[int], *, compression: bytes = b"\0", extra: bytes = b"") -> bytes:
+    """The first message of a handshake. ``extra`` holds more extensions, ready encoded."""
     name = host.encode("idna")
-    extensions = b""
+    extensions = extra
     if not re.fullmatch(r"[\d.]+|.*:.*", host):
         extensions += struct.pack(">HHHBH", 0, len(name) + 5, len(name) + 3, 0, len(name)) + name
     extensions += struct.pack(">HHHHHHH", 10, 10, 8, 23, 24, 25, 29) + struct.pack(">HHBB", 11, 2, 1, 0)
@@ -373,7 +478,7 @@ def client_hello(host: str, version: int, ciphers: list[int]) -> bytes:
         algorithms = [0x0401, 0x0501, 0x0601, 0x0403, 0x0503, 0x0201, 0x0203, 0x0804, 0x0805, 0x0806]
         extensions += struct.pack(">HHH", 13, 2 + 2 * len(algorithms), 2 * len(algorithms)) + b"".join(struct.pack(">H", a) for a in algorithms)
     body = struct.pack(">H", version) + struct.pack(">I", int(time.time())) + secrets.token_bytes(28) + b"\0"
-    body += struct.pack(">H", 2 * len(ciphers)) + b"".join(struct.pack(">H", c) for c in ciphers) + b"\x01\x00"
+    body += struct.pack(">H", 2 * len(ciphers)) + b"".join(struct.pack(">H", c) for c in ciphers) + bytes([len(compression)]) + compression
     if version > 0x0300:
         body += struct.pack(">H", len(extensions)) + extensions
     handshake = b"\x01" + struct.pack(">I", len(body))[1:] + body
@@ -421,12 +526,13 @@ class TlsCheck(Check):
             return choice if choice and choice[0] == version and choice[1] in ciphers else None
 
         old = [name for name, version in _VERSIONS.items() if offered(version, _ALL_CIPHERS)]
+        named = [tag for name in old for tag in _NAMED.get(name, ())]
         if old:
-            findings.append(self._finding(url, "old-protocol", f"Old TLS versions accepted: {', '.join(old)}", "high" if "SSL 3.0" in old else "medium", f"The server accepts {', '.join(old)}. These versions have known weaknesses (POODLE, BEAST) and are forbidden by PCI DSS and NIST SP 800-52r2.", "Allow only TLS 1.2 and TLS 1.3.", "CWE-326"))
+            findings.append(self._finding(url, "old-protocol", f"Old TLS versions accepted: {', '.join(old)}", "high" if "SSL 3.0" in old else "medium", f"The server accepts {', '.join(old)}. These versions have known weaknesses (POODLE, BEAST) and are forbidden by PCI DSS and NIST SP 800-52r2.", "Allow only TLS 1.2 and TLS 1.3.", "CWE-326", named))
         weak = [name for name, ciphers in _WEAK.items() if offered(0x0303, ciphers) or (old and offered(_VERSIONS[old[-1]], ciphers))]
         if weak:
             serious = any(not w.startswith(("3DES", "RC4")) for w in weak)
-            findings.append(self._finding(url, "weak-cipher", f"Weak encryption accepted: {', '.join(weak)}", "high" if serious else "medium", f"The server agrees to use: {', '.join(weak)}.", "Allow only AES-GCM and ChaCha20 ciphers with forward secrecy.", "CWE-327"))
+            findings.append(self._finding(url, "weak-cipher", f"Weak encryption accepted: {', '.join(weak)}", "high" if serious else "medium", f"The server agrees to use: {', '.join(weak)}.", "Allow only AES-GCM and ChaCha20 ciphers with forward secrecy.", "CWE-327", [tag for name in weak for tag in _NAMED.get(name.split(" ")[0], ())]))
         return findings
 
     def _certificate(self, ctx: ScanContext, host: str, port: int, url: str) -> list[Finding]:
@@ -455,9 +561,9 @@ class TlsCheck(Check):
         login = any(re.search(r"type=[\"']?password", r.body, re.I) for r in ctx.discovery.responses)
         return [self._finding(resp.url, "plain-http", "Login page is served without encryption" if login else "Site is served without encryption", "high" if login else "medium", "The site answers over plain HTTP and does not send visitors to HTTPS.", "Redirect every request to HTTPS and send the Strict-Transport-Security header.", "CWE-319")]
 
-    def _finding(self, url: str, key: str, title: str, severity: str, text: str, fix: str, cwe: str) -> Finding:
+    def _finding(self, url: str, key: str, title: str, severity: str, text: str, fix: str, cwe: str, names: Iterable[str] = ()) -> Finding:
         return Finding(
             title=title, bug_class=f"{self.bug_class}.{key.replace('-', '_')}", severity=severity, url=url, parameter=key, confidence="confirmed", description=text,
-            impact="Somebody on the network path may read or change the traffic.", remediation=fix, cwe=cwe, evidence=[{"notes": text}], tags=["tls", "crypto"],
+            impact="Somebody on the network path may read or change the traffic.", remediation=fix, cwe=cwe, evidence=[{"notes": text}], tags=["tls", "crypto", *names],
         )
 

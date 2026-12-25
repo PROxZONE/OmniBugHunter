@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from . import cli_code
 from . import payloads as payload_lib
 from .init_cmd import InitRefused, init_engagement
 from .skills_export import check_skills, export_skills
@@ -122,6 +123,7 @@ def cmd_scan(args) -> int:
     if args.intrusive and not args.active:
         print("--intrusive also needs --active", file=sys.stderr)
         return 2
+    code = cli_code.read_code(args, recipe)
     try:
         result = run_scan(
             policy, recipe=recipe, active=args.active, check_names=checks, out_path=args.out, trace_dir=args.trace_dir, log=_log(args.quiet),
@@ -130,6 +132,7 @@ def cmd_scan(args) -> int:
     except ScopeViolation as exc:
         print(f"scope error: {exc}", file=sys.stderr)
         return 2
+    cli_code.add_code_findings(result, code)
     _emit_outputs(args, result, policy)
     _print_findings(result.findings)
     _print_coverage(result.stats)
@@ -147,6 +150,7 @@ def cmd_hunt(args) -> int:
     except LLMError as exc:
         print(str(exc), file=sys.stderr)
         return 2
+    code = cli_code.read_code(args, recipe)
     try:
         result = run_scan(
             policy, recipe=recipe, active=args.active, out_path=args.out, trace_dir=args.trace_dir, log=_log(args.quiet),
@@ -155,6 +159,7 @@ def cmd_hunt(args) -> int:
     except ScopeViolation as exc:
         print(f"scope error: {exc}", file=sys.stderr)
         return 2
+    cli_code.add_code_findings(result, code)
 
     from .ai.agent import HunterAgent
 
@@ -676,16 +681,17 @@ def cmd_resources(args) -> int:
 def cmd_lab(args) -> int:
     if args.site == "shop":
         if args.safe or args.config:
-            print("--safe and --config belong to --site agency", file=sys.stderr)
+            print("--safe and --config belong to --site agency and --site arena", file=sys.stderr)
             return 2
         run_lab(args.host, args.port)
         return 0
-    from .lab.agency import run_agency, write_config
+    from .lab import agency, arena
 
+    site = agency if args.site == "agency" else arena
     if args.config:
-        for path in write_config(args.config, args.host, args.port):
+        for path in site.write_config(args.config, args.host, args.port):
             print(f"written: {path}")
-    run_agency(args.host, args.port, safe=args.safe)
+    (agency.run_agency if args.site == "agency" else arena.run_arena)(args.host, args.port, safe=args.safe)
     return 0
 
 
@@ -712,6 +718,7 @@ def build_parser() -> argparse.ArgumentParser:
     def add_scan_args(sp):
         sp.add_argument("--scope", required=True, help="scope JSON (targets, authorization, identities, limits)")
         sp.add_argument("--recipe", default="", help="recipe JSON (business flows, IDOR pairs, auth config)")
+        sp.add_argument("--code", default="", metavar="PATH", help="also read this source code folder: its addresses are tested live and its findings go into the same report")
         sp.add_argument("--active", action="store_true", help="enable active probes (injection, tampering, IDOR, race, ...)")
         sp.add_argument("--checks", default="", help="comma separated check subset: " + ", ".join(all_check_names()))
         sp.add_argument("--out", default="findings.json", help="findings JSON output path")
@@ -803,12 +810,13 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("lab", help="run the deliberately vulnerable OmniLab fixture on 127.0.0.1")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8765)
-    p.add_argument("--site", choices=["shop", "agency"], default="shop", help="shop: web shop with an API; agency: public-service portal")
-    p.add_argument("--safe", action="store_true", help="agency only: the same site with every flaw fixed, to look for false alarms")
-    p.add_argument("--config", default="", metavar="DIR", help="agency only: write a matching scope.json and recipe.json to this folder")
+    p.add_argument("--site", choices=["shop", "agency", "arena"], default="shop", help="shop: web shop with an API; agency: public-service portal; arena: famous named bugs, login, payment and AI flaws")
+    p.add_argument("--safe", action="store_true", help="agency and arena: the same site with every flaw fixed, to look for false alarms")
+    p.add_argument("--config", default="", metavar="DIR", help="agency and arena: write a matching scope.json and recipe.json to this folder")
     p.set_defaults(func=cmd_lab)
 
     add_commands(sub)
+    cli_code.add_commands(sub)
 
     p = sub.add_parser("scope-check", help="check whether a URL is inside the scope file")
     p.add_argument("--scope", required=True)

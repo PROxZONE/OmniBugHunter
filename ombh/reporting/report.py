@@ -55,7 +55,7 @@ def render_markdown(
     duplicates = len(findings) - len(clusters)
     lines.append(f"Root-cause clusters: {len(clusters)} · Duplicate findings grouped: {duplicates}")
     lines.append("")
-    if stats:
+    if stats and stats.get("requests_made") is not None:
         lines.append(
             f"Requests sent: {stats.get('requests_made', 0)} · Pages crawled: {stats.get('pages_crawled', 0)} · "
             f"Endpoints: {stats.get('endpoints_found', 0)} · Duration: {stats.get('elapsed_ms', 0) / 1000:.1f}s"
@@ -97,9 +97,9 @@ def render_markdown(
         lines.append("")
         lines.append(f"- **Severity:** {SEVERITY_EMOJI[f.severity]} (CVSS {f.cvss_score or 'n/a'} {f.cvss_vector})".rstrip())
         lines.append(f"- **Bug class:** `{f.bug_class}` ({f.cwe or 'CWE n/a'})")
-        lines.append(f"- **Endpoint:** `{f.method} {f.url}`")
+        lines.append(f"- **Place:** `{f.url}`" if f.local else f"- **Endpoint:** `{f.method} {f.url}`")
         if f.parameter:
-            lines.append(f"- **Parameter:** `{f.parameter}`")
+            lines.append(f"- **{'Rule' if f.local else 'Parameter'}:** `{f.parameter}`")
         lines.append(f"- **Confidence:** {f.confidence} · **Source:** {f.source} · **Status:** {f.status}")
         lines.append(f"- **Tested with:** {branding.BRAND}")
         cluster, is_primary = cluster_of[f.id]
@@ -124,6 +124,9 @@ def render_markdown(
                 req = ev.get("request") or {}
                 res = ev.get("response") or {}
                 note = ev.get("notes") or ""
+                if f.local:
+                    lines += ["```text", redact_text(str(note), 900), "```", ""]
+                    continue
                 lines.append(f"**Request {idx}** {('- ' + note) if note else ''}")
                 lines.append("")
                 lines.append("```http")
@@ -175,6 +178,8 @@ def render_markdown(
         lines.append("")
         lines.append("---")
         lines.append("")
+    if (stats or {}).get("coverage"):
+        lines += ["## What was read", "", *(f"- {note}" for note in (stats or {})["coverage"]), ""]
     skipped = (stats or {}).get("checks_skipped") or {}
     if skipped:
         lines.append("## Checks that did not run")
@@ -211,7 +216,7 @@ def render_json(findings: list[Finding], engagement: str = "engagement", stats: 
 
 
 def _cluster_id(root_cause: str) -> str:
-    return hashlib.sha1(root_cause.encode()).hexdigest()[:12]
+    return hashlib.sha1(root_cause.encode(), usedforsecurity=False).hexdigest()[:12]
 
 
 def _triage_summary(findings: list[Finding]) -> dict[str, int]:
@@ -223,6 +228,14 @@ def _triage_summary(findings: list[Finding]) -> dict[str, int]:
         "gate_failed": sum(1 for g in gates if not g.get("passed")),
         "confirmed": sum(1 for f in findings if f.confidence == "confirmed"),
     }
+
+
+def _place(finding: Finding) -> dict[str, Any]:
+    """Code findings point at a line, so that code hosting sites can show them next to it."""
+    path, _, line = finding.url.partition("#L")
+    if finding.local and line.isdigit():
+        return {"artifactLocation": {"uri": path}, "region": {"startLine": int(line)}}
+    return {"artifactLocation": {"uri": finding.url}}
 
 
 def render_sarif(findings: list[Finding]) -> str:
@@ -249,7 +262,7 @@ def render_sarif(findings: list[Finding]) -> str:
             "ruleId": f.bug_class,
             "level": SARIF_LEVEL.get(f.severity, "warning"),
             "message": {"text": f"{f.title}: {f.description[:500]}"},
-            "locations": [{"physicalLocation": {"artifactLocation": {"uri": f.url}}}],
+            "locations": [{"physicalLocation": _place(f)}],
             "properties": {
                 "severity": f.severity,
                 "confidence": f.confidence,
@@ -270,7 +283,7 @@ def render_sarif(findings: list[Finding]) -> str:
                 {
                     "id": 1,
                     "message": {"text": f"Duplicate of primary finding {cluster.primary.id} for root cause {cluster.root_cause}"},
-                    "physicalLocation": {"artifactLocation": {"uri": cluster.primary.url}},
+                    "physicalLocation": _place(cluster.primary),
                 }
             ]
         results.append(result)
@@ -314,6 +327,9 @@ def render_hackerone(finding: Finding) -> str:
     for i, ev in enumerate(finding.evidence, 1):
         req = ev.get("request") or {}
         res = ev.get("response") or {}
+        if finding.local:
+            ev_lines += ["```text", redact_text(str(ev.get("notes") or ""), 900), "```"]
+            continue
         ev_lines.append(f"### Request {i}")
         ev_lines.append("```http")
         ev_lines.append(f"{req.get('method', finding.method)} {redact_text(str(req.get('url', finding.url)), 600)}")
@@ -335,6 +351,8 @@ def render_hackerone(finding: Finding) -> str:
     steps = []
     if finding.ai_review and finding.ai_review.get("reproduction_steps"):
         steps = [f"{i}. {s}" for i, s in enumerate(finding.ai_review["reproduction_steps"], 1)]
+    elif finding.local:
+        steps = [f"1. Open `{finding.url}`.", "2. Compare it with the evidence below."]
     else:
         steps = [
             f"1. Authenticate as a normal user and send: `{finding.method} {finding.url}`" + (f" with parameter `{finding.parameter}`" if finding.parameter else ""),
@@ -412,6 +430,9 @@ def render_vdp(findings: list[Finding], engagement: str = "engagement", program:
         if cluster.duplicate_count:
             lines.append("- **Also at:** " + ", ".join(f"`{d.url}`" for d in cluster.duplicates[:10]))
         lines += ["", "**What is wrong.** " + (f.description or f.title), "", "**Impact.** " + (f.impact or "See above."), "", "**Steps to reproduce**", ""]
+        if f.local:
+            lines += [f"1. Look at `{f.url}`:", "", "```text", redact_text(str(f.evidence[-1].get("notes", "") if f.evidence else ""), 900), "```", "", "**Suggested fix.** " + (f.remediation or "Contact the reporter for details."), ""]
+            continue
         lines.append(f"1. Send this request: `{request.get('method', f.method)} {redact_text(str(request.get('url', f.url)), 600)}`")
         if request.get("body"):
             lines.append(f"   with the body `{redact_text(str(request['body']), 400)}`")

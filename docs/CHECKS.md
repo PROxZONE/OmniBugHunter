@@ -8,13 +8,13 @@ Every check has a stable name, used with `--checks` and `--skip`. No check needs
 This table is written by `ombh checks --markdown`, and a test fails when it is out of date.
 
 <!-- checks:start -->
-67 checks in 11 topics.
+88 checks in 12 topics.
 
 ### Injection
 
 | Check | Risk | CWE | What it does |
 |---|---|---|---|
-| `sqli` | active | CWE-89 | SQL injection: database errors, true/false conditions, conditional errors, UNION reads, time delays and out-of-band callbacks, in every request part |
+| `sqli` | active | CWE-89 | SQL injection: database errors, true/false conditions, conditional errors, UNION reads, spellings that pass simple filters, time delays and out-of-band callbacks, in every request part |
 | `nosqli` | active | CWE-943 | NoSQL injection: query errors, MongoDB operators such as $ne, and JavaScript conditions |
 | `xss` | active | CWE-79 | Reflected cross-site scripting; the answer is parsed like a browser does, so escaped or quoted text is not reported |
 | `stored_xss` | active | CWE-79 | Stored cross-site scripting: revisits pages and looks for test values that were sent earlier and now run as script |
@@ -30,15 +30,29 @@ This table is written by `ombh checks --markdown`, and a test fails when it is o
 | `ssi_esi` | active | CWE-97 | Server-side includes (Apache, IIS, nginx) and edge-side includes (Varnish, Akamai, Fastly) |
 | `log4shell` | active | CWE-917 | Log4Shell (CVE-2021-44228): only confirmed by a DNS or HTTP callback to your own listener |
 | `hpp` | active | CWE-235 | HTTP parameter pollution: duplicate parameter changes server-side value selection |
+| `second_order_sqli` | active | CWE-89 | Second-order SQL injection: saves a value with a quote, then revisits other pages and looks for a new database error that a doubled quote repairs |
+| `shellshock` | active | CWE-78 | Shellshock (CVE-2014-6271 and CVE-2014-6278): CGI programs that let Bash run the text of a request header, proven by a sum |
+| `struts_ognl` | active | CWE-917 | Apache Struts code injection (CVE-2017-5638, the Equifax breach, and CVE-2018-11776): the Content-Type header or the address is run as OGNL, proven by a sum |
+| `spring4shell` | active | CWE-94 | Spring4Shell (CVE-2022-22965): request parameters can reach the Java class loader, seen from a type error that a made-up name does not cause. Changes nothing |
+| `text4shell` | active | CWE-94 | Text4Shell (CVE-2022-42889): Apache Commons Text runs ${script:...} or looks up names, proven by a sum, by localhost, or by your own callback listener |
+
+### AI applications
+
+| Check | Risk | CWE | What it does |
+|---|---|---|---|
 | `llm_injection` | active | CWE-1427 | AI chat features (recipe 'llm'): instructions hidden in the message change the answer, or the system text leaks |
+| `rag_injection` | active | CWE-1427 | Indirect prompt injection (recipe 'rag'): a stored document gives the assistant orders, makes it open an address, or puts a foreign image into the answer |
+| `llm_output` | active | CWE-79 | AI answers shown without cleaning (recipe 'llm', optional 'page'): HTML from the model runs as script in the browser |
 
 ### Requests and redirects
 
 | Check | Risk | CWE | What it does |
 |---|---|---|---|
-| `ssrf` | active | CWE-918 | Server-side request forgery confirmed by a callback listener, or by making the server fetch one of its own pages |
+| `ssrf` | active | CWE-918 | Server-side request forgery confirmed by a callback listener, by making the server fetch one of its own pages, or by the topic list of the cloud metadata service |
 | `open_redirect` | active | CWE-601 | Open redirect through any parameter that ends up in a redirect, including common filter bypasses |
 | `host_header` | active | CWE-644 | Host / X-Forwarded-Host reflection enabling password-reset poisoning |
+| `smuggling` | active | CWE-444 | HTTP request smuggling (CL.TE, TE.CL and hidden Transfer-Encoding headers) by timing only; never hides a request that could reach other visitors. Needs permission for time delays |
+| `dns_rebinding` | active | CWE-350 | DNS rebinding: sites on private addresses that answer to any host name, so a web page on the internet can read them through a visitor's browser |
 
 ### Access control
 
@@ -63,12 +77,18 @@ This table is written by `ombh checks --markdown`, and a test fails when it is o
 | `cookies` | safe | CWE-614, CWE-1004, CWE-1275 | Cookies without Secure, HttpOnly or SameSite, on every answer seen during the scan |
 | `csrf` | safe | CWE-352 | State-changing forms without anti-CSRF tokens |
 | `websocket_origin` | active | CWE-1385 | Cross-site WebSocket hijacking: the handshake is accepted from a foreign origin |
+| `oauth` | active | CWE-345, CWE-352, CWE-598, CWE-601 | OAuth and OpenID Connect logins: codes sent to a foreign address (redirect_uri), missing state, missing PKCE and tokens in the address bar |
+| `saml` | active | CWE-347 | SAML single sign-on (recipe 'saml'): removed signatures, changed user names and signature wrapping, with your own captured login message |
+| `mfa` | active | CWE-304, CWE-307 | One-time codes (recipe 'mfa'): no limit on wrong codes (at most 10 tries on your own account), and pages that open before the code was entered |
+| `predictable_session` | active | CWE-330 | Session numbers that can be guessed: asks for a few new sessions and looks for counters and hashes of small numbers |
+| `padding_oracle` | active | CWE-209 | Padding oracle: encrypted cookies and parameters where the server tells apart wrong padding and wrong content, so they can be decrypted without the key |
 
 ### Business logic
 
 | Check | Risk | CWE | What it does |
 |---|---|---|---|
 | `business_logic` | active | CWE-840 | Price/quantity/discount/currency tampering, parameter pollution and race conditions on recipe flows |
+| `workflow` | active | CWE-294, CWE-840, CWE-841 | Processes with several steps (recipe 'workflow'): required steps that can be skipped, requests that work twice (replay, double spend) and discounts that add up |
 
 ### APIs
 
@@ -100,6 +120,10 @@ This table is written by `ombh checks --markdown`, and a test fails when it is o
 | `resource_integrity` | safe | CWE-319, CWE-353 | Scripts from other servers without a fingerprint (SRI), content loaded over plain HTTP, and scripts from hosts that no longer exist |
 | `source_maps` | safe | CWE-540 | Source maps that give away the original front-end code, scanned for secrets as well |
 | `headers` | safe | CWE-200, CWE-319, CWE-693, CWE-1021 | Missing or weak security headers on the entry page (CSP, HSTS, framing, MIME sniffing, banners) |
+| `prototype_pollution` | safe | CWE-1321 | Prototype pollution in the site's scripts: deep merges and path setters that accept the key __proto__ (code reading, no browser) |
+| `server_prototype_pollution` | intrusive | CWE-1321 | Prototype pollution inside a Node.js server: changes the indentation of JSON answers through __proto__ and sets it back. Affects every visitor for a moment. Needs permission to change data |
+| `post_message` | safe | CWE-201, CWE-346 | Window messages (postMessage): receivers that never check who sent a message, and private values sent to any window |
+| `dom_clobbering` | safe | CWE-79 | DOM clobbering: global settings with a fallback (window.x \|\| ...) that plain HTML with a matching id can replace, used for script addresses or HTML |
 
 ### Web servers, app servers and network
 
@@ -107,11 +131,13 @@ This table is written by `ombh checks --markdown`, and a test fails when it is o
 |---|---|---|---|
 | `server_software` | safe | CWE-1104, CWE-1395 | Web server, app server and platform versions compared with known vulnerabilities, CISA's exploited list and end-of-support dates |
 | `signatures` | safe | CWE-306, CWE-538 | 208 signatures: web server and app server consoles, open databases and DevOps services, leaked files, CMS and government systems |
-| `services` | active | CWE-306, CWE-668 | Services on the ports listed in the scope file: web and app servers, databases, caches, remote administration (asks harmless questions only). Needs ports in the scope file |
+| `services` | active | CWE-306, CWE-668 | Services on the ports listed in the scope file: web and app servers, databases, caches, remote administration, versions in greetings, SMB 1 and remote desktop without NLA (asks harmless questions only). Needs ports in the scope file |
 | `tls` | safe | CWE-295, CWE-298, CWE-319, CWE-326, CWE-327 | TLS: certificate problems and expiry, old protocol versions (SSL 3.0, TLS 1.0, TLS 1.1), weak ciphers, and HTTP without redirect to HTTPS |
 | `http_methods` | active | CWE-650, CWE-693 | TRACE and dangerous HTTP methods enabled on the target |
 | `framework_debug` | safe | CWE-215 | Framework debug/profiling endpoints exposed (Go pprof, Rails info, Laravel Ignition/Debugbar, Spring Actuator, Jolokia) |
 | `templates` | active | CWE-1395 | Your own or imported templates from ~/.ombh/templates (see 'ombh templates import') |
+| `tls_attacks` | active | CWE-125, CWE-203, CWE-295, CWE-310, CWE-326, CWE-338, CWE-757 | Named TLS attacks: Heartbleed (one byte, never stored), DROWN, Logjam, ROBOT, CRIME, ROCA keys, downgrade without protection, unsafe renegotiation |
+| `request_filter` | active |  | Request filter (WAF) in front of the site: tells you when a clean result may only mean that the test requests were blocked |
 
 ### DNS, mail and contact
 
@@ -138,9 +164,11 @@ This table is written by `ombh checks --markdown`, and a test fails when it is o
 A strange answer is not a finding. Each check looks for something that only happens when the flaw is real:
 
 - **SQL, command, code and template injection:** the server solves a random calculation, answers a true and a false question differently, or waits exactly as long as asked. Each result is repeated with new random values.
-- **SQL injection, every known angle:** a database error from the real parser, a true/false condition (boolean-blind), a conditional error, a `UNION SELECT` that returns a random marker the database had to produce (and often its version), a measured time delay, and an out-of-band callback for a blind database. The `UNION` marker is only accepted when it appears somewhere other than the payload echoed back, so a page that merely reflects input is not reported. Every payload reads or calculates; none writes, deletes or opens a shell.
+- **SQL injection, every known angle:** a database error from the real parser, a true/false condition (boolean-blind), a conditional error, a `UNION SELECT` that returns a random marker the database had to produce (and often its version), a measured time delay, and an out-of-band callback for a blind database. The `UNION` marker only counts when it is not our own text repeated, and when it disappears as soon as `SELECT` is misspelled, so a page that merely reflects input is not reported. If a word filter stops the plain test, the same condition is tried in other spellings. Every payload reads or calculates; none writes, deletes or opens a shell.
 - **XSS:** the answer is read the way a browser reads it. Escaped or quoted text is not reported.
 - **Path traversal:** a harmless system file comes back, or existing and made-up paths give two clearly different answers. The scanner never creates files.
+- **Second-order SQL injection:** a value with a quote is saved, and another page then shows a new database error that a doubled quote repairs.
+- **Request smuggling:** measured by waiting time on the own connection. The scanner never hides a request that could reach another visitor.
 - **SSRF, XXE, Log4Shell and blind command injection:** the server calls back to a listener you run (`oob` in the scope file).
 - **Access control:** your second test account sees the first account's data, and an anonymous visitor does not.
 - **Files and consoles:** the answer is compared with the site's own "not found" page, so a site that says "OK" to everything stays quiet.
@@ -217,7 +245,15 @@ python3 -m ombh resources --search "payloads"   # keyword search
 | Business logic (price, quantity, currency, pollution, race conditions) | `business_logic` |
 | Client-side (XSS, CSRF, clickjacking, CORS) | `xss`, `csrf`, `headers`, `cors` |
 | Configuration and exposure (headers, cookies, methods, host header, backups, API specs) | `headers`, `cookies`, `http_methods`, `host_header`, `backup_files`, `exposed_files`, `openapi`, `graphql` |
-| SSRF and redirects | `ssrf`, `open_redirect` |
+| SSRF and redirects | `ssrf`, `open_redirect`, `dns_rebinding` |
+| Single sign-on and second factor | `oauth`, `saml`, `mfa`, `predictable_session` |
+| Protocol and cryptography | `tls`, `tls_attacks`, `padding_oracle`, `smuggling` |
+| Famous server bugs | `shellshock`, `struts_ognl`, `spring4shell`, `text4shell`, `log4shell`, `server_software` |
+| Browser code | `dom_xss`, `prototype_pollution`, `post_message`, `dom_clobbering` |
+| AI applications | `llm_injection`, `rag_injection`, `llm_output` |
+| Memory, supply chain, cloud, mobile, denial of service | Not visible from outside: `ombh code` and `ombh host`, see [CODE.md](CODE.md) |
+
+What finds which named bug is listed in [BUGS.md](BUGS.md).
 
 ## Manual and recipe-driven flows
 

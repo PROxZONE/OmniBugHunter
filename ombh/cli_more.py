@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from . import compliance, history, intel
+from .intel.advisories import Advisories
 from .gov import programs as gov_programs
 from .gov import templates as gov_templates
 from .loadtest import DEFAULT_MAX_ERROR_RATE, DEFAULT_RAMP, DEFAULT_STAGE_SECONDS, LoadPlan, run_load
@@ -148,6 +149,10 @@ def cmd_diff(args) -> int:
 
 def cmd_intel(args) -> int:
     if args.action == "update":
+        if args.advisories or args.system or args.nvd:
+            from .cli_code import update_advisories
+
+            return update_advisories(args)
         try:
             done = intel.update()
         except OSError as exc:
@@ -164,7 +169,8 @@ def cmd_intel(args) -> int:
             print(f"{r['cve']:16} {r['added']}  {r['vendor']} {r['product']}: {r['name']}{'  [ransomware]' if r['ransomware'] else ''}")
         print(f"\n{len(rows)} known exploited vulnerabilities")
         return 0
-    return _dump(intel.status())
+    with Advisories() as data:
+        return _dump({**intel.status(), "advisories": data.status()})
 
 
 # --- templates ------------------------------------------------------------------------
@@ -303,10 +309,14 @@ def add_commands(sub) -> None:
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_diff)
 
-    p = sub.add_parser("intel", help="known exploited vulnerabilities (CISA KEV) and vulnerable library data")
+    p = sub.add_parser("intel", help="known exploited vulnerabilities (CISA KEV), vulnerable library data and published advisories")
     p.add_argument("action", nargs="?", choices=["status", "update", "search"], default="status")
     p.add_argument("text", nargs="*", help="search words: product, vendor or CVE number")
     p.add_argument("--limit", type=int, default=50)
+    p.add_argument("--advisories", nargs="?", const="all", default="", metavar="NAMES", help="for 'update': download the published advisories of PyPI, npm, Go, Maven, RubyGems, crates.io, Packagist, NuGet and GitHub Actions, or only of those named")
+    p.add_argument("--system", action="store_true", help="for 'update': download the advisories of this Linux system, for 'ombh host' (Ubuntu: 1 GB)")
+    p.add_argument("--nvd", default="", metavar="YEARS", help="for 'update': download products with problems from the National Vulnerability Database, for example 2024-2026")
+    p.add_argument("--min-score", type=float, default=9.0, help="for --nvd: lowest CVSS score to keep (default: 9.0)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_intel)
 

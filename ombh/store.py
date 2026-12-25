@@ -42,6 +42,8 @@ def normalize_url(url: str) -> str:
 def root_cause_key(finding: Finding) -> str:
     """Same bug class + method + normalised endpoint path + parameter = one root cause."""
     method = (finding.method or "GET").upper()
+    if finding.local:  # two lines of one file are two mistakes
+        return f"{finding.bug_class}|{method}|{finding.url}|{finding.parameter.lower()}"
     return f"{finding.bug_class}|{method}|{normalize_url(finding.url)}|{(finding.parameter or '').lower()}"
 
 

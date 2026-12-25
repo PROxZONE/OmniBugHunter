@@ -15,8 +15,8 @@ from ..models import Finding
 from ..scope import BudgetExceeded, ScopeGuard, ScopePolicy, ScopeViolation
 from ..store import FindingsStore
 from . import (  # noqa: F401  (importing a module registers its checks)
-    access, advanced, api, auth, authz, business, client_side, domain, edge, exposure, frameworks, graphql, headers, infra, injection, jwt, languages,
-    redirect, signatures, web,
+    access, advanced, ai_apps, api, auth, authz, browser, business, client_side, domain, edge, exposure, frameworks, graphql, headers, identity, infra,
+    injection, jwt, languages, named, perimeter, redirect, signatures, smuggling, stored_sql, tls_attacks, web,
 )
 from .base import DEPTHS, ScanContext, all_check_names, check_catalog, get_checks
 from .discovery import discover

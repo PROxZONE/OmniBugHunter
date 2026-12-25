@@ -33,7 +33,8 @@ def full_url(ctx: ScanContext, url: str) -> str:
 
 def _recipe_endpoints(ctx: ScanContext) -> list[DiscoveredEndpoint]:
     out = []
-    for item in ctx.recipe.get("endpoints", []):
+    # Addresses read from source code are treated like found ones: test values only where the engagement allows it.
+    for item in [*ctx.recipe.get("endpoints", []), *({**e, "source": "code"} for e in ctx.recipe.get("code_endpoints", []))]:
         params: Any = item.get("params") or []
         body = item.get("json")
         out.append(
@@ -42,7 +43,7 @@ def _recipe_endpoints(ctx: ScanContext) -> list[DiscoveredEndpoint]:
                 url=full_url(ctx, item["url"]),
                 params=[str(p) for p in params],
                 form_fields={str(k): str(v) for k, v in params.items()} if isinstance(params, dict) else {},
-                source="recipe",
+                source=item.get("source", "") if item.get("source") == "code" else "recipe",
                 headers=dict(item.get("headers") or {}),
                 cookies=dict(item.get("cookies") or {}),
                 json=body,
