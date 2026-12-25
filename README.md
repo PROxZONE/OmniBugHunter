@@ -83,7 +83,7 @@ The agent asks before every request that sends test values. `--yes-active` appro
   <img alt="HTML report of a scan of the practice portal: 4 critical, 11 high, 10 medium, 3 low and 2 info findings, and a table with problem, place and fix" src="assets/report-light.png">
 </picture>
 
-One HTML file that works offline, on a phone and in print. Also available: Markdown, JSON, SARIF 2.1.0 for code-scanning dashboards, a HackerOne submission, and a disclosure report for public bodies. Every finding has a CVSS score, a CWE number, evidence without secrets, and a fix. Findings that attackers already use, according to CISA's catalog, are marked and come first.
+One HTML file that works offline, on a phone and in print. Also available: Markdown, JSON, SARIF 2.1.0 for code-scanning dashboards, a HackerOne submission, and a disclosure report for public bodies. Each one says "Tested with OmniBugHunter by PROxZONE". Every finding has a CVSS score, a CWE number, evidence without secrets, and a fix. Findings that attackers already use, according to CISA's catalog, are marked and come first.
 
 ## What it finds
 
